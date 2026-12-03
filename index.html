@@ -14,12 +14,64 @@
       </aside>
       <div id="moldura">
         <canvas id="tela" width="960" height="540"></canvas>
-        <nav id="acoes-titulo" aria-label="Menu principal" hidden>
-          <button id="assistir-historia" type="button" aria-keyshortcuts="H">História</button>
-        </nav>
-        <button id="pular-historia" type="button" aria-keyshortcuts="Enter Escape" hidden>Pular história</button>
         <!-- Aviso exibido apenas se o manifest não puder ser carregado (ex.: file:// no Chrome). -->
         <div id="aviso" class="oculto"></div>
+        <section id="online" aria-label="Jogar online" hidden>
+          <div class="online-caixa">
+            <header class="online-perfil">
+              <button id="online-foto" type="button" aria-label="Escolher foto de perfil"><img id="online-avatar" alt=""></button>
+              <label>Perfil<input id="online-nome" maxlength="20" autocomplete="off" aria-label="Nome do jogador"></label>
+              <button id="online-voltar" type="button">Voltar</button>
+            </header>
+            <h1>Jogar online</h1>
+            <div class="online-codigos">
+              <div>
+                <label for="online-codigo">Meu código</label>
+                <input id="online-codigo" readonly value="------">
+                <button id="online-copiar" type="button">Copiar</button>
+              </div>
+              <form id="online-conectar">
+                <label for="online-digitos">Adicionar código</label>
+                <input id="online-digitos" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required autocomplete="off">
+                <button type="submit" disabled>Conectar</button>
+              </form>
+            </div>
+            <p id="online-mensagem" role="status"></p>
+            <output id="online-status" aria-label="Estado da conexão"></output>
+            <button id="online-retomar" type="button" hidden>Retomar sala</button>
+            <aside id="online-convite" hidden>
+              <img alt=""><p></p>
+              <button id="online-aceitar" type="button">Aceitar</button>
+              <button id="online-recusar" type="button">Recusar</button>
+            </aside>
+          </div>
+          <dialog id="online-retratos" aria-labelledby="online-titulo-retratos">
+            <h2 id="online-titulo-retratos">Foto de perfil</h2>
+            <div id="online-grade"></div>
+            <footer><button id="online-confirmar-foto" type="button">Confirmar</button>
+              <button id="online-fechar-fotos" type="button">Fechar</button></footer>
+          </dialog>
+        </section>
+        <div id="online-hud" hidden>
+          <div id="online-dupla" hidden>
+            <div><img alt=""><span></span><small></small></div>
+            <div><img alt=""><span></span><small></small></div>
+          </div>
+          <div class="online-hud-rodape">
+            <output id="online-conexao"></output>
+            <output id="online-evento" aria-live="polite"></output>
+            <button id="online-confirmar" type="button" hidden>Confirmar personagem</button>
+            <button id="online-sair-partida" type="button">Sair da sala</button>
+          </div>
+          <section id="online-resultado" hidden>
+            <img alt=""><strong></strong><p></p><output aria-live="polite"></output>
+            <div>
+              <button type="button" data-voto="revanche">Revanche</button>
+              <button type="button" data-voto="trocar">Trocar personagem</button>
+              <button id="online-menu" type="button">Voltar ao menu online</button>
+            </div>
+          </section>
+        </div>
       </div>
       <aside class="painel-combate painel-combate--p2" aria-labelledby="titulo-p2" hidden>
         <h2 id="titulo-p2">JOGADOR 2</h2>
@@ -42,13 +94,22 @@
     <script src="src/particulas.js"></script>
     <script src="src/audio.js"></script>
     <script src="src/projetil.js"></script>
+    <script src="src/roe.js"></script>
+    <script src="src/loraine.js"></script>
+    <script src="src/young-fu.js"></script>
+    <script src="src/moox.js"></script>
+    <script src="src/richard.js"></script>
+    <script src="src/swan.js"></script>
+    <script src="src/pedra.js"></script>
+    <script src="src/papel.js"></script>
+    <script src="src/tesoura.js"></script>
     <script src="src/fighter.js"></script>
     <script src="src/selecao.js"></script>
     <script src="src/selecao-visual.js"></script>
     <script src="src/menu-visual.js"></script>
-    <script src="src/historia-cenas.js"></script>
-    <script src="src/historia-audio.js"></script>
-    <script src="src/historia.js"></script>
+    <script src="src/online-config.js"></script>
+    <script src="src/online-combate.js"></script>
+    <script src="src/online.js"></script>
     <script src="src/jogo.js"></script>
     <script src="src/main.js"></script>
   </body>

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<title>Mansão Fight | Teste online</title>
+<pre id="resultado">Carregando…</pre>
+<script>
+(async () => {
+  const fonte = (await (await fetch("../index.html")).text())
+    .replace("<head>", '<head><base href="../">')
+    .replace('<script src="src/main.js"><\/script>', "");
+  const iframe = document.createElement("iframe");
+  iframe.style.cssText = "display:block;width:100%;height:90vh;border:0";
+  const pronto = new Promise((resolve) => iframe.addEventListener("load", resolve, {once:true}));
+  iframe.srcdoc = fonte;
+  document.body.append(iframe);
+  await pronto;
+  window.cliente = iframe.contentWindow;
+  await cliente.Function(`return (async () => {
+    const dados = await carregarManifest();
+    const recursos = new Recursos(dados);
+    await recursos.precarregar();
+    const catalogo = new CatalogoMapas(dados);
+    await catalogo.descobrir();
+    window.jogoTeste = new Jogo(document.querySelector("#tela"), recursos, catalogo, {tocar(){}}, {tocar(){}});
+    jogoTeste._entrarModo(3);
+    jogoTeste.rodar();
+  })()`)();
+  document.querySelector("#resultado").textContent = "Pronto";
+})().catch((e) => { document.querySelector("#resultado").textContent = e.stack; });
+</script>

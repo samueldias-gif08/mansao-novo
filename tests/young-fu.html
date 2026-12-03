@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<base href="/">
+<title>Teste de integração de Young Fu</title>
+<div id="palco">
+  <aside class="painel-combate--p1" hidden><dl></dl></aside>
+  <canvas width="960" height="540"></canvas>
+  <aside class="painel-combate--p2" hidden><dl></dl></aside>
+</div>
+<pre id="resultado">Executando…</pre>
+<script src="src/config.js"></script>
+<script src="src/constantes.js"></script>
+<script src="src/recursos.js"></script>
+<script src="src/animator.js"></script>
+<script src="src/controles.js"></script>
+<script src="src/particulas.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/projetil.js"></script>
+<script src="src/young-fu.js"></script>
+<script src="src/moox.js"></script>
+<script src="src/fighter.js"></script>
+<script src="src/selecao.js"></script>
+<script src="src/selecao-visual.js"></script>
+<script src="src/paineis-combate.js"></script>
+<script src="src/jogo.js"></script>
+<script>
+"use strict";
+async function testar() {
+  function exigir(condicao, mensagem) {
+    if (!condicao) throw new Error(mensagem);
+  }
+
+  const recursos = new Recursos(await carregarManifest());
+  await recursos.precarregar();
+  const moox = new URLSearchParams(location.search).get("lutador") === "moox";
+  const id = moox ? "moox" : "young-fu";
+  const { nome, combate, golpes } = recursos.manifest.players[id];
+  const vida = combate.vida;
+  document.title = "Teste de integração de " + nome;
+  if (moox) exigir(recursos.raposaMoox, "Sprite de efeito da raposa");
+  const { principal, retrato } = recursos.artesSelecao[id];
+  exigir(principal.height >= 1080 && retrato.width === retrato.height, "Artes da seleção");
+  for (const [anim, { meta }] of Object.entries(recursos.dados[id])) {
+    exigir(meta.frames === meta.framesReais, "Sprites de " + anim);
+  }
+
+  const canvas = document.querySelector("canvas");
+  const ctx = canvas.getContext("2d");
+  const jogo = new Jogo(canvas, recursos, null);
+  jogo.modo = "2p";
+  jogo._iniciarSelect();
+  const celula = SELECT_CELULAS.findIndex(({ pers }) => pers === id);
+  const teclas = {
+    p1: ["KeyA", "KeyD", "KeyW", "KeyS", "KeyF", "KeyG", "KeyH", "KeyC", "KeyV", "KeyR", "KeyT"],
+    p2: ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "KeyJ", "KeyK", "KeyL", "KeyN", "KeyM", "KeyP", "KeyY"],
+  };
+  for (const slot of ["p1", "p2"]) {
+    jogo._alterarCursorSelect(slot, celula);
+    jogo._confirmarSelect(slot);
+    exigir(PERSONAGENS[jogo.escolha[slot]] === id, slot + " confirmação de " + nome);
+  }
+  new SelecaoVisual().desenhar(jogo, ctx, performance.now());
+  jogo.paineisCombate = new PaineisCombate(document.querySelector("#palco"), jogo.entrada);
+  const dt = 1 / 60;
+
+  function preparar(slot, distancia = 90) {
+    jogo.entrada.limparPendentes();
+    jogo.entrada.pressionadas.clear();
+    jogo._criarLutadores();
+    jogo.projeteis.length = 0;
+    jogo.faseRound = "lutando";
+    jogo.p1.x = 560;
+    jogo.p2.x = 560 + distancia;
+    return [jogo[slot], jogo[slot === "p1" ? "p2" : "p1"]];
+  }
+  function quadros(total = 1) {
+    for (let i = 0; i < total; i++) {
+      jogo.p1.atualizar(dt, true);
+      jogo.p2.atualizar(dt, true);
+      jogo.p1.combateNevoa.atualizarCombate(dt);
+      jogo.p2.combateNevoa.atualizarCombate(dt);
+      jogo._resolverColisaoCorpos();
+      jogo._resolverThrowTech();
+      jogo._resolverGolpes();
+      jogo._atualizarProjeteis(dt);
+      jogo.particulas.atualizar(dt);
+      jogo.entrada.bordas.length = 0;
+    }
+  }
+  function tecla(codigo, pressionada) {
+    window.dispatchEvent(new KeyboardEvent(pressionada ? "keydown" : "keyup", { code: codigo }));
+  }
+  function apertar(codigo) {
+    tecla(codigo, true);
+    quadros();
+    tecla(codigo, false);
+  }
+
+  for (const [slot, codigos] of Object.entries(teclas)) {
+    const [esq, dir, pulo, baixa, sopro, chute, chama, agarrar, vento, defesa, dominio] = codigos;
+    const sinal = slot === "p1" ? 1 : -1;
+    let [f, op] = preparar(slot, 315);
+    for (const [codigo, lado] of [[esq, -1], [dir, 1]]) {
+      const x = f.x;
+      tecla(codigo, true);
+      quadros(21);
+      tecla(codigo, false);
+      exigir((f.x - x) * lado > 0 && f.estado === ESTADOS.WALK, slot + " movimento " + codigo);
+    }
+    apertar(pulo);
+    exigir(f.anim.anim === "jump" && f.y < CHAO_Y, slot + " pulo");
+    quadros(28);
+    exigir(f.anim.anim === "fall", slot + " gravidade e queda");
+    quadros(45);
+    exigir(f.noChao && f.podeAgir(), slot + " aterrissagem");
+    apertar(baixa);
+    exigir(f.estado === ESTADOS.CROUCH, slot + " agachar");
+    apertar(defesa);
+    exigir(f.estado === ESTADOS.BLOCK && f.invencivel === 0, slot + " guarda sem invulnerabilidade");
+
+    if (moox) {
+      const recuar = sinal > 0 ? esq : dir;
+      [f, op] = preparar(slot, 315);
+      apertar(recuar);
+      quadros(5);
+      apertar(recuar);
+      exigir(f.estado === ESTADOS.BACKDASH && f.invencivel === 0, slot + " esquiva de Dambe sem invulnerabilidade");
+      quadros(24);
+      exigir(f.podeAgir(), slot + " recuperação da esquiva");
+    }
+
+    [f, op] = preparar(slot);
+    apertar(sopro);
+    quadros(6);
+    exigir(f.combateNevoa.nuvem?.tempo === 0 && op.hp === vida, slot + " lançamento do sopro");
+    quadros(59);
+    exigir(f.combateNevoa.nuvem && op.hp === vida - Math.round(vida * 0.03) && f.hp === vida, slot + " três pulsos em 59 quadros");
+    quadros();
+    exigir(!f.combateNevoa.nuvem && op.hp === vida - Math.round(vida * 0.03), slot + " duração de exatamente 60 quadros");
+    apertar(sopro);
+    exigir(!f.combateNevoa.nuvem && f.golpeAtual !== f.combateNevoa.poderes.soco.golpe, slot + " recarga impede repetição");
+    jogo.paineisCombate.atualizar(true, jogo.p1, jogo.p2);
+    const recargas = jogo.paineisCombate.recargas[slot];
+    exigir(recargas.soco.textContent !== "Pronto" && recargas.especial.textContent === "Pronto" &&
+      jogo.paineisCombate.rotulos[slot].soco.data === "Névoa de 1 segundo", slot + " painel");
+
+    [f, op] = preparar(slot);
+    apertar(sopro);
+    quadros(6);
+    op.x += sinal * 205;
+    quadros(60);
+    exigir(op.hp === vida, slot + " escapar da nuvem");
+
+    [f, op] = preparar(slot);
+    op.invencivel = 0.9;
+    apertar(sopro);
+    quadros(67);
+    exigir(op.hp === vida && f.invencivel === 0, slot + " névoa respeita invulnerabilidade existente");
+
+    [f, op] = preparar(slot);
+    apertar(chute);
+    quadros(12);
+    exigir(op.hp === vida - golpes.kick.dano, slot + " chute frontal");
+    const paraFrente = sinal === 1 ? dir : esq;
+    const paraTras = sinal === 1 ? esq : dir;
+    for (const [codigo, golpe] of [[paraFrente, "kick_round"], [paraTras, "kick_side"], [baixa, "kick_mid"]]) {
+      [f, op] = preparar(slot);
+      tecla(codigo, true);
+      apertar(chute);
+      tecla(codigo, false);
+      exigir(f.golpeAtual === golpe, slot + " variação de Sanda " + golpe);
+    }
+    [f, op] = preparar(slot);
+    tecla(teclas[op.slot][9], true);
+    apertar(chute);
+    quadros(12);
+    exigir(op.estado === ESTADOS.BLOCK && op.hp === vida - Math.floor(golpes.kick.dano * 0.15), slot + " defesa reduz dano");
+    tecla(teclas[op.slot][9], false);
+
+    [f, op] = preparar(slot, 245);
+    apertar(chama);
+    quadros(14);
+    const projetil = jogo.projeteis.find((p) => p.forma === combate.projetil.fireball.forma);
+    exigir(projetil?.vx * sinal > 0, slot + " projétil espelhado");
+    projetil.desenhar(ctx);
+    quadros(55);
+    exigir(op.hp === vida - combate.projetil.fireball.dano && !jogo.projeteis.length, slot + " projétil acerta uma vez");
+
+    [f, op] = preparar(slot, 74);
+    apertar(agarrar);
+    quadros(11);
+    exigir(f.captura && op.estado === ESTADOS.CAPTURED && op.y < CHAO_Y, slot + " projeção sincronizada");
+    quadros(27);
+    exigir(!f.captura && op.hp === vida - golpes.agarra.dano && op.estado === ESTADOS.KNOCKDOWN, slot + " liberação após projeção");
+    quadros(86);
+    exigir(op.podeAgir(), slot + " recuperação após derrubada");
+
+    [f, op] = preparar(slot, 295);
+    apertar(vento);
+    quadros(39);
+    exigir((op.x - f.x) * sinal < 200 && op.hp === vida, slot + " atração sem dano");
+    quadros(72);
+    exigir((op.x - f.x) * sinal >= 73 - 1e-6 && f.combateNevoa.vento < 1e-6, slot + " limite e expiração do vento");
+    apertar(vento);
+    exigir(f.golpeAtual !== f.combateNevoa.poderes.especial.golpe, slot + " recarga impede vento repetido");
+
+    [f, op] = preparar(slot, 295);
+    tecla(teclas[op.slot][9], true);
+    apertar(vento);
+    quadros(39);
+    exigir(Math.abs(op.x - f.x) > 245, slot + " guarda resiste à atração");
+    tecla(teclas[op.slot][9], false);
+    f.x = sinal > 0 ? 40 : MUNDO_L - 40;
+    op.x = f.x + sinal * 135;
+    quadros(100);
+    exigir(op.x >= 40 && op.x <= MUNDO_L - 40 && Math.abs(op.x - f.x) >= 73, slot + " limites da arena");
+
+    [f, op] = preparar(slot, 340);
+    apertar(dominio);
+    quadros(75);
+    exigir(f.combateNevoa.intensidadeDominio() > 0.7 && f.podeAgir() && op.hp === vida &&
+      op.invencivel === 0, slot + " domínio sem dano e com controle livre");
+    f.desenhar(ctx, false);
+    const pintar = ctx.drawImage;
+    const poses = [];
+    ctx.drawImage = function (img, ...pos) {
+      if (img === recursos.frame(id, f.anim.anim, f.anim.frame).img) poses.push(this.getTransform().a);
+      pintar.call(this, img, ...pos);
+    };
+    try {
+      f.desenhar(ctx, false);
+    } finally {
+      ctx.drawImage = pintar;
+    }
+    exigir(poses.includes(sinal), slot + " sprite espelhado");
+    quadros(280);
+    exigir(f.combateNevoa.dominio === 0 && f.combateNevoa.recargas.provoca > 0 && op.hp === vida, slot + " domínio expira");
+  }
+
+  const [f, op] = preparar("p1", 350);
+  tecla(teclas.p1[10], true);
+  apertar(teclas.p2[10]);
+  tecla(teclas.p1[10], false);
+  quadros(75);
+  exigir(f.combateNevoa.dominio > 0 && op.combateNevoa.dominio > 0 &&
+    f.combateNevoa.recargas !== op.combateNevoa.recargas, "Ativação simultânea e recargas independentes");
+  f.combateNevoa.dominio = 3;
+  op.combateNevoa.dominio = 0;
+  function alphaDaNevoa() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    CombateNevoa.desenharDominio(ctx, f, op);
+    return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  }
+  const uma = alphaDaNevoa();
+  op.combateNevoa.dominio = 3;
+  const duas = alphaDaNevoa();
+  let cobertura = 0;
+  for (let i = 3; i < uma.length; i += 4) {
+    exigir(uma[i] === duas[i], "A névoa dupla não acumula opacidade");
+    exigir(duas[i] < 160, "A névoa mantém o cenário visível");
+    if (uma[i] > 0) cobertura++;
+  }
+  exigir(cobertura > canvas.width * canvas.height * 0.9, "Névoa cobre a arena");
+  jogo._encerrarRound("p1", false);
+  exigir(f.combateNevoa.dominio === 0 && op.combateNevoa.dominio === 0 &&
+    f.anim.anim === "victory" && op.anim.anim === "defeat", "Limpeza e poses do fim de round");
+  const ia = new ControleIA("normal");
+  const [cpu, alvo] = preparar("p2", 300);
+  const aleatorio = Math.random;
+  try {
+    Math.random = () => 0;
+    ia._decidir(cpu, alvo, 300, "esquerda");
+    exigir(ia.consumir().includes("especial"), "IA escolhe atração fora do alcance");
+  } finally {
+    Math.random = aleatorio;
+  }
+
+  const [monge, rival] = preparar("p1", 390);
+  for (let rodada = 0; rodada < 4; rodada++) {
+    monge.hp = monge.vidaMax;
+    rival.hp = rival.vidaMax;
+    apertar(teclas.p1[10]);
+    quadros(52);
+    apertar(teclas.p2[8]);
+    for (let i = 0; i < 8; i++) {
+      apertar(i % 2 ? teclas.p2[6] : teclas.p1[4]);
+      quadros(30);
+      monge.desenhar(ctx, false);
+      rival.desenhar(ctx, false);
+      CombateNevoa.desenharDominio(ctx, monge, rival);
+      exigir(jogo.particulas.lista.length < 160 && jogo.projeteis.length < 10, "Efeitos têm limites");
+      exigir([monge, rival].every((l) => Number.isFinite(l.x) && Number.isFinite(l.y) &&
+        l.hp >= 0 && l.hp <= l.vidaMax), "Estados permanecem válidos na simulação");
+    }
+    quadros(140);
+    exigir(monge.podeAgir() && rival.podeAgir(), "Lutadores recuperam o controle");
+  }
+  if (moox) {
+    const indiceMoox = jogo.escolha.p2;
+    jogo.escolha.p2 = PERSONAGENS.indexOf("young-fu");
+    const [m, y] = preparar("p1", 310);
+    tecla(teclas.p1[10], true);
+    apertar(teclas.p2[10]);
+    tecla(teclas.p1[10], false);
+    quadros(90);
+    exigir(m.combateNevoa.dominio > 0 && y.combateNevoa.dominio > 0, "Névoas mistas coexistem");
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    CombateNevoa.desenharDominio(ctx, m, y);
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    for (let i = 3; i < pixels.length; i += 4) exigir(pixels[i] < 170, "Névoa mista mantém visibilidade");
+    jogo.particulas.rastro(m.x, m.y, "#ffab76", m);
+    jogo.particulas.rastro(y.x, y.y, "#ba83e5", y);
+    jogo._sairParaMenu();
+    exigir(m.combateNevoa.dominio === 0 && y.combateNevoa.dominio === 0 &&
+      !jogo.particulas.lista.some(({ dono }) => dono === m || dono === y), "Saída limpa névoas e partículas dos dois");
+    jogo.escolha.p2 = indiceMoox;
+  }
+  jogo._iniciarRound();
+  exigir(!jogo.p1.combateNevoa.nuvem && jogo.p1.combateNevoa.vento === 0 && jogo.p1.combateNevoa.dominio === 0 &&
+    !jogo.projeteis.length && !jogo.particulas.lista.length, "Reinício limpa efeitos transitórios");
+  return "PASSOU: comandos dos dois jogadores, hitboxes, névoa, atração, artes marciais, defesa, seleção, painéis, IA e estabilidade.";
+}
+testar().then((mensagem) => {
+  document.querySelector("#resultado").textContent = mensagem;
+}).catch((erro) => {
+  document.querySelector("#resultado").textContent = "FALHOU: " + erro.stack;
+});
+</script>

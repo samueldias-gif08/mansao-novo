@@ -5,9 +5,11 @@
 #  recarrega a página, o game.js (e o resto) vem sempre na versão mais nova.
 # ===========================================================================
 import http.server
-import socketserver
+import webbrowser
+import sys
 
 PORT = 8000
+HOST = "127.0.0.1"
 
 
 class HandlerSemCache(http.server.SimpleHTTPRequestHandler):
@@ -19,9 +21,15 @@ class HandlerSemCache(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
 
+class ServidorJogo(http.server.ThreadingHTTPServer):
+    request_queue_size = 128
+
+
 if __name__ == "__main__":
-    socketserver.TCPServer.allow_reuse_address = True
-    with socketserver.TCPServer(("", PORT), HandlerSemCache) as httpd:
-        print(f"Servidor (SEM cache) em http://localhost:{PORT}/index.html")
+    url = f"http://{HOST}:{PORT}/index.html"
+    with ServidorJogo((HOST, PORT), HandlerSemCache) as httpd:
+        print(f"Servidor (SEM cache) em {url}", flush=True)
         print("Deixe esta janela ABERTA enquanto joga. Para parar, FECHE-A.")
+        if "--abrir" in sys.argv:
+            webbrowser.open(url)
         httpd.serve_forever()

@@ -27,6 +27,10 @@ arquivos `.json`/imagens via `file://`). Há três jeitos:
 
 O primeiro carregamento leva alguns segundos (pré-carrega todos os sprites).
 
+O modo **Jogar online** usa um servidor WebSocket separado. Consulte o [guia de
+multiplayer online](docs/ONLINE.md) para iniciar o servidor ou configurar a
+publicação com GitHub Pages.
+
 ---
 
 ## 🎮 Controles

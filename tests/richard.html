@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<base href="/">
+<title>Integração de Dr. Richard</title>
+<div id="palco">
+  <aside class="painel-combate--p1" hidden><dl></dl></aside>
+  <canvas width="960" height="540"></canvas>
+  <aside class="painel-combate--p2" hidden><dl></dl></aside>
+</div>
+<pre id="resultado">Executando…</pre>
+<script src="src/config.js"></script>
+<script src="src/constantes.js"></script>
+<script src="src/recursos.js"></script>
+<script src="src/animator.js"></script>
+<script src="src/controles.js"></script>
+<script src="src/particulas.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/projetil.js"></script>
+<script src="src/richard.js"></script>
+<script src="src/fighter.js"></script>
+<script src="src/selecao.js"></script>
+<script src="src/selecao-visual.js"></script>
+<script src="src/paineis-combate.js"></script>
+<script src="src/jogo.js"></script>
+<script>
+"use strict";
+async function testar() {
+  let total = 0;
+  function ok(condicao, mensagem) {
+    if (!condicao) throw new Error(mensagem);
+    total++;
+  }
+  const recursos = new Recursos(await carregarManifest());
+  await recursos.precarregar();
+  const arte = recursos.artesSelecao.richard;
+  ok(arte.principal.height >= 1080 && arte.retrato.width > 300, "Arte da seleção");
+  for (const [nome, { meta }] of Object.entries(recursos.dados.richard))
+    ok(meta.frames === meta.framesReais, "Animação " + nome);
+
+  const canvas = document.querySelector("canvas");
+  const jogo = new Jogo(canvas, recursos, null);
+  jogo.modo = "2p";
+  jogo._iniciarSelect();
+  const indice = PERSONAGENS.indexOf("richard");
+  for (const slot of ["p1", "p2"]) {
+    jogo._alterarCursorSelect(slot, indice);
+    jogo._confirmarSelect(slot);
+    ok(jogo.escolha[slot] === indice, "Selecionar Dr. Richard nos dois slots");
+  }
+  new SelecaoVisual().desenhar(jogo, canvas.getContext("2d"), performance.now());
+
+  const dt = 1 / 60;
+  function simular(n, passo = dt) {
+    for (let i = 0; i < n; i++) jogo._atualizar(passo);
+  }
+  function preparar(slot, distancia = 90) {
+    jogo._criarLutadores();
+    jogo._iniciarRound();
+    jogo.entrada.pressionadas.clear();
+    jogo.entrada.limparPendentes();
+    jogo.tela = TELAS.LUTA;
+    jogo.faseRound = "lutando";
+    jogo.p1.x = MUNDO_L / 2 - distancia / 2;
+    jogo.p2.x = MUNDO_L / 2 + distancia / 2;
+    for (const f of [jogo.p1, jogo.p2]) f.irPara(ESTADOS.IDLE, true);
+    return [jogo[slot], jogo[slot === "p1" ? "p2" : "p1"]];
+  }
+  function tecla(codigo, pressionada, repeat = false) {
+    window.dispatchEvent(new KeyboardEvent(pressionada ? "keydown" : "keyup", { code: codigo, repeat }));
+  }
+  function ativar(codigo) {
+    tecla(codigo, true);
+    simular(1);
+    tecla(codigo, false);
+  }
+  const teclas = [
+    ["p1", "KeyA", "KeyD", "KeyW", "KeyS", "KeyF", "KeyG", "KeyH", "KeyC", "KeyV", "KeyR", "KeyT"],
+    ["p2", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "KeyJ", "KeyK", "KeyL", "KeyN", "KeyM", "KeyP", "KeyY"],
+  ];
+  for (const [slot, esq, dir, pulo, baixa, cura, chute, projetil, agarra, dreno, defesa, restauracao] of teclas) {
+    let [f, op] = preparar(slot, 560);
+    for (const [codigo, lado] of [[esq, -1], [dir, 1]]) {
+      const x = f.x;
+      tecla(codigo, true);
+      simular(24);
+      tecla(codigo, false);
+      ok((f.x - x) * lado > 0 && f.estado === ESTADOS.WALK, slot + " movimento " + codigo);
+    }
+    ativar(pulo);
+    ok(f.y < CHAO_Y && f.anim.anim === "jump", slot + " pulo");
+    simular(75);
+    ok(f.y === CHAO_Y && f.noChao, slot + " aterrissagem");
+    const extremo = slot === "p1" ? esq : dir;
+    tecla(extremo, true);
+    simular(500);
+    tecla(extremo, false);
+    ok(f.x >= 0 && f.x <= MUNDO_L, slot + " limite da arena");
+    tecla(baixa, true);
+    simular(8);
+    ok(f.estado === ESTADOS.CROUCH && f.anim.anim === "crouch", slot + " agachamento");
+    tecla(defesa, true);
+    simular(4);
+    ok(f.estaDefendendoBaixo && f.anim.anim === "block_low", slot + " defesa baixa");
+    tecla(baixa, false);
+    simular(4);
+    const bloqueio = f.receberGolpe({ dano: 8, origemX: op.x });
+    ok(bloqueio.bloqueado && f.anim.anim === "block", slot + " defesa alta");
+
+    [f, op] = preparar(slot, 620);
+    ativar(cura);
+    ok(f.richard.recargas.soco === 0, slot + " vida cheia");
+    f.hp = 50;
+    tecla(cura, true);
+    simular(36);
+    ok(f.hp === 59 && op.hp === 90, slot + " cura de 10% e vida independente");
+    tecla(cura, true, true);
+    simular(12);
+    ok(f.hp === 59 && f.richard.recargas.soco > 10 && !f.invencivel, slot + " recarga e repetição");
+    simular(730);
+    tecla(cura, true, true);
+    simular(30);
+    ok(f.hp === 59 && f.richard.recargas.soco === 0, slot + " tecla mantida após recarga");
+    tecla(cura, false);
+    ativar(cura);
+    simular(25);
+    ok(f.hp === 68, slot + " novo pressionamento após recarga");
+
+    [f, op] = preparar(slot, 90);
+    tecla(baixa, true);
+    ativar(chute);
+    tecla(baixa, false);
+    simular(22);
+    ok(op.hp === 83 && op.estado === ESTADOS.KNOCKDOWN, slot + " rasteira derruba");
+    [f, op] = preparar(slot, 90);
+    ativar(chute);
+    simular(22);
+    ok(op.hp === 82, slot + " pernada normal");
+    const frente = slot === "p1" ? dir : esq;
+    const tras = slot === "p1" ? esq : dir;
+    for (const [direcao, anim] of [[frente, "kick_front"], [tras, "kick_side"]]) {
+      [f, op] = preparar(slot, 90);
+      tecla(direcao, true);
+      ativar(chute);
+      tecla(direcao, false);
+      ok(f.anim.anim === anim, slot + " " + anim);
+    }
+    [f, op] = preparar(slot, 240);
+    ativar(projetil);
+    simular(65);
+    ok(op.hp === 83 && jogo.projeteis.length === 0, slot + " projétil atinge uma vez");
+    [f, op] = preparar(slot, 78);
+    ativar(agarra);
+    simular(10);
+    ok(f.captura && op.estado === ESTADOS.CAPTURED, slot + " captura sincronizada");
+    simular(30);
+    ok(!f.captura && op.hp === 80 && op.estado === ESTADOS.KNOCKDOWN && op.y <= CHAO_Y,
+      slot + " arremesso e liberação");
+
+    [f, op] = preparar(slot, 235);
+    f.hp = 40;
+    op.comboRecebido = 2;
+    op.comboResetTimer = 2;
+    ativar(dreno);
+    simular(45);
+    ok(f.hp === 49 && op.hp === 81 && f.richard.recargas.especial > 19,
+      slot + " transferência exata, com combo");
+    [f, op] = preparar(slot, 235);
+    f.hp = 88;
+    ativar(dreno);
+    simular(45);
+    ok(f.hp === 90 && op.hp === 81, slot + " dreno respeita o limite da vida própria");
+
+    for (const protecao of ["bloqueio", "invencível", "fora de alcance"]) {
+      [f, op] = preparar(slot, protecao === "fora de alcance" ? 620 : 220);
+      f.hp = 40;
+      if (protecao === "invencível") op.invencivel = 1;
+      if (protecao === "bloqueio") tecla(TECLAS[op.slot].defende, true);
+      ativar(dreno);
+      simular(55);
+      ok(f.hp === 40 && op.hp === 90, slot + " transferência " + protecao);
+    }
+    [f, op] = preparar(slot, 235);
+    f.hp = 60;
+    op.hp = 4.5;
+    ativar(dreno);
+    simular(55);
+    ok(f.hp === 64.5 && op.hp === 0 && jogo.faseRound === "fim", slot + " absorção parcial e KO");
+    ok(f.richard.indicadores.length === 0 && jogo.projeteis.length === 0, slot + " limpeza após KO");
+
+    [f, op] = preparar(slot, 520);
+    f.hp = 48;
+    ativar(restauracao);
+    ok(!f.richard.ativo && f.richard.recargas.provoca === 0, slot + " exige energia");
+    f.especial = 50;
+    ativar(restauracao);
+    simular(85);
+    ok(f.hp === 48 && f.especial === 0, slot + " preparação e custo");
+    simular(33);
+    ok(f.hp === 70.5 && f.richard.recargas.provoca > 32, slot + " restaura 25%");
+
+    [f, op] = preparar(slot, 520);
+    f.hp = 83;
+    f.especial = 50;
+    ativar(restauracao);
+    simular(60);
+    jogo.paineisCombate.atualizar(true, jogo.p1, jogo.p2);
+    ok(jogo.paineisCombate.recargas[slot].provoca.textContent.endsWith(" s"), slot + " painel de recarga");
+    f.receberGolpe({ dano: 9, knockback: 0, origemX: op.x });
+    simular(70);
+    ok(f.hp === 74 && !f.richard.ativo, slot + " cura interrompida");
+    ativar(cura);
+    simular(42);
+    ok(f.hp === 83, slot + " recargas independentes");
+    jogo._iniciarRound();
+    ok(f.hp === 90 && f.richard.recargas.soco === 0 && f.richard.recargas.provoca === 0, slot + " reinício");
+    jogo.faseRound = "lutando";
+    f.hp = 87;
+    f.irPara(ESTADOS.IDLE, true);
+    ativar(cura);
+    simular(40, 1 / 30);
+    ok(f.hp === 90, slot + " limite de vida a 30 Hz");
+    f.receberGolpe({ dano: 150, knockback: 0, origemX: op.x });
+    ativar(cura);
+    simular(30);
+    ok(f.hp === 0, slot + " não ressuscita");
+  }
+  const [a, b] = preparar("p1", 560);
+  a.hp = 42;
+  b.hp = 61;
+  tecla("KeyF", true);
+  tecla("KeyJ", true);
+  simular(32);
+  ok(a.hp === 51 && b.hp === 70 && a.richard.recargas !== b.richard.recargas, "Curas simultâneas isoladas");
+  const [ia] = preparar("p2", 540);
+  ia.controle = new ControleIA("medio");
+  ia.hp = 50;
+  ia.especial = 50;
+  simular(1);
+  ok(ia.golpeAtual === "restauracao", "IA inicia restauração a distância segura");
+  for (const f of [jogo.p1, jogo.p2]) f.desenhar(canvas.getContext("2d"), false);
+  document.querySelector("#resultado").textContent = total + " verificações OK";
+}
+testar().catch((erro) => {
+  document.querySelector("#resultado").textContent = erro.stack;
+});
+</script>

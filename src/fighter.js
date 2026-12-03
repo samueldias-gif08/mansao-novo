@@ -68,6 +68,16 @@ class Fighter {
     this.recargaVento = 0;
     this.recargaRaios = 0;
     this.raios = [];
+    if (this.perfil.roe) this.roe = new RoeCombate(this);
+    if (this.perfil.loraine) this.loraine = new LoraineCombate(this);
+    if (this.perfil.youngFu) this.combateNevoa = new YoungFuCombate(this);
+    if (this.perfil.moox) this.combateNevoa = new MooxCombate(this);
+    if (this.perfil.richard) this.richard = new RichardCombate(this);
+    if (this.perfil.swan) this.swan = new SwanCombate(this);
+    if (this.perfil.pedra) this.pedra = new PedraCombate(this);
+    if (this.perfil.papel) this.papel = new PapelCombate(this);
+    this.prisaoPapel = null;
+    if (this.perfil.tesoura) this.tesoura = new TesouraCombate(this);
     this.anim = new Animator(recursos, personagem);
     this.anim.tocar("idle");
 
@@ -107,13 +117,15 @@ class Fighter {
 
   // ---- Consultas ------------------------------------------------------------
   podeAgir() {
-    return ESTADOS_LIVRES.has(this.estado);
+    return !this.prisaoPapel && ESTADOS_LIVRES.has(this.estado);
   }
   estaVivo() {
     return this.estado !== ESTADOS.KO;
   }
 
   get cargaEspecialHUD() {
+    if (this.combateNevoa) return CONFIG.especial.max * (1 - this.combateNevoa.recargas.especial / this.combateNevoa.poderes.especial.recarga);
+    if (this.roe) return CONFIG.especial.max * (1 - this.roe.recargaCoelho / this.perfil.roe.coelho.recarga);
     const vento = this.perfil.especial?.recargaVento;
     if (vento) return CONFIG.especial.max * (1 - this.recargaVento / vento);
     const casco = this.perfil.defesaCasco;
@@ -128,6 +140,7 @@ class Fighter {
   }
 
   hurtbox() {
+    if (this.tesoura) return this.tesoura.caixaUnida();
     const agachado = this.estado === ESTADOS.CROUCH ||
       (this.perfil.hurtboxes && this.estado === ESTADOS.BLOCK && this.estaDefendendoBaixo);
     const caixa = this.perfil.hurtboxes?.[agachado ? "baixa" : "normal"];
@@ -169,6 +182,27 @@ class Fighter {
     return this.hurtbox(); // "medio" (ou ausente): corpo inteiro
   }
 
+  hurtboxAtingida(hit, tipoAltura, origem = hit.x + hit.w / 2) {
+    if (!this.tesoura) {
+      const caixa = this.hurtboxPara(tipoAltura);
+      return colideAABB(hit, caixa) ? caixa : null;
+    }
+    let contato = null;
+    let distancia = Infinity;
+    for (const b of this.tesoura.caixas()) {
+      const corte = this._linhaCintura(b);
+      const caixa = this.tesoura.fundidos ? b : tipoAltura === "baixo"
+        ? { ...b, y: corte, h: b.y + b.h - corte }
+        : tipoAltura === "alto" ? { ...b, h: corte - b.y } : b;
+      const d = Math.abs(caixa.x + caixa.w / 2 - origem);
+      if (d < distancia && colideAABB(hit, caixa)) {
+        contato = caixa;
+        distancia = d;
+      }
+    }
+    return contato;
+  }
+
   // O golpe atual está nos quadros ativos (causando dano)?
   // O TIMING vem SEMPRE do frame data (startup/ativo, em 60fps de referência),
   // medido a partir do início do estado — portanto INDEPENDENTE de quantos
@@ -205,6 +239,8 @@ class Fighter {
 
   hitbox(g = this.golpeCorporalAtivo()) {
     if (!g) return null;
+    const sincronizada = this.tesoura?.hitbox(g);
+    if (sincronizada) return sincronizada;
     let x1, x2;
     if (this.facing === 1) {
       x1 = this.x + g.alcance[0];
@@ -248,6 +284,7 @@ class Fighter {
     const fb = (nome, alt) => (r.tem(this.personagem, nome) ? nome : alt);
     switch (estado) {
       case ESTADOS.IDLE:
+        if (this.swan?.recepcao > 0) return "recepcao_swan";
         return this.perfil.repousoBracos && this.estadoTempo >= this.perfil.repousoBracos
           ? fb("idle_arms", "idle") : "idle";
       case ESTADOS.WALK:
@@ -262,6 +299,7 @@ class Fighter {
         return fb("crouch", fb("item", "idle"));
       case ESTADOS.BLOCK:
         if (this.estaDefendendoBaixo && r.tem(this.personagem, "block_low")) return "block_low";
+        if (this.combateNevoa?.recuoGuarda > 0) return "block_hit";
         return fb("block", "idle");
       case ESTADOS.HIT:
       case ESTADOS.CAPTURED:
@@ -313,6 +351,8 @@ class Fighter {
       case ESTADOS.DEFEAT:
         return fb(estado, "idle");
       case ESTADOS.SPECIAL:
+        if ((this.richard || this.swan || this.pedra || this.papel || this.tesoura) && this.golpeAtual) return this.golpeAtual;
+        if (this.combateNevoa && this.golpeAtual) return this.golpeAtual;
         return fb("special", "item"); // especial usa "special"/"item"
       default:
         return "idle";
@@ -349,6 +389,7 @@ class Fighter {
   }
 
   iniciarChute(agachado, noAr) {
+    if (this.tesoura) this.tesoura.chuta = 1 - this.tesoura.chuta;
     let anim = "kick";
     if (noAr && this.perfil.chuteAereoGiro && (this.comboContador > 1 || this._avancando()))
       anim = this.perfil.chuteAereoGiro;
@@ -356,10 +397,17 @@ class Fighter {
       anim = "kick_jump";
     else if (agachado && this.recursos.tem(this.personagem, "kick_mid"))
       anim = "kick_mid";
+    else if (this.combateNevoa && this.controle.quer(this.facing > 0 ? "esquerda" : "direita"))
+      anim = "kick_side";
+    else if ((this.roe || this.richard || this.swan || this.pedra || this.papel || this.tesoura) && this.controle.quer(this.facing > 0 ? "esquerda" : "direita"))
+      anim = "kick_side";
     else if (this.perfil.chutes) {
       const chutes = this.perfil.chutes;
       const chuteCombo = this.comboContador > 1 ? this.perfil.chuteCombo : null;
-      const chuteAvanco = this._avancando() ? this.perfil.chuteAvanco : null;
+      const movimentoFrente = this.roe || this.richard || this.swan || this.pedra || this.papel || this.tesoura
+        ? this.controle.quer(this.facing > 0 ? "direita" : "esquerda")
+        : this._avancando();
+      const chuteAvanco = movimentoFrente ? this.perfil.chuteAvanco : null;
       anim = chuteCombo || chuteAvanco || chutes[Math.max(0, this.comboContador - 1) % chutes.length];
     }
     // Personagem sem o sprite "kick" em pé (ex.: p3/Erick): usa o avanço "lunge"
@@ -400,6 +448,10 @@ class Fighter {
 
   // NOVO: especial (gasta a barra cheia; lança o super-projétil na pose "special").
   iniciarEspecial() {
+    if (this.roe) {
+      this.roe.iniciar(false);
+      return;
+    }
     const casco = this.perfil.defesaCasco;
     if (casco) {
       if (!this.noChao || !this.podeUsarEspecial()) return;
@@ -436,6 +488,7 @@ class Fighter {
       this.jogo.audio.rajadaMorgana();
     } else {
       this.especial = 0;
+      if (this.perfil.especial?.controleRecarga === "patrulha") this.recargaPatrulha = this.perfil.especial.recarga;
       if (this.perfil.especial && this.perfil.somChute === "capoeira") this.jogo.audio.capoeira("especial");
       else this.jogo.audio.especial();
     }
@@ -497,8 +550,7 @@ class Fighter {
      reutiliza this.invencivel (mesma flag do wakeup) para os i-frames. O dash é
      dirigido por velocidade constante (sem atrito — ver _fisica) e encerra
      sozinho ao percorrer a distância/duração configurada (ver _transicoes). */
-  iniciarBackdash() {
-    const cfg = CONFIG.backdash;
+  iniciarBackdash(cfg = this.perfil.roe?.esquiva || CONFIG.backdash) {
     const tras = -this.facing; // oposto de para onde olha = recuo relativo
     this.irPara(ESTADOS.BACKDASH, true);
     this.vx = tras * cfg.vel;
@@ -555,6 +607,13 @@ class Fighter {
     this.especial = Math.min(CONFIG.especial.max, this.especial + qtd);
   }
 
+  recuperarVida(quantidade) {
+    if (!this.estaVivo() || this.jogo.faseRound !== "lutando") return 0;
+    const anterior = this.hp;
+    this.hp = Math.min(this.vidaMax, this.hp + Math.max(0, quantidade));
+    return this.hp - anterior;
+  }
+
   // Recebe um golpe. info: {dano, knockback, derruba, origemX, ignoraBloqueio}.
   // Retorna um resumo para o Jogo decidir o feedback (partículas/som/shake).
   receberGolpe(info) {
@@ -580,14 +639,29 @@ class Fighter {
     const posturaCorreta =
       tipoAltura === "baixo" ? this.estaDefendendoBaixo : true;
     const bloqueando =
-      this.estado === ESTADOS.BLOCK &&
+      (this.estado === ESTADOS.BLOCK || this.swan?.emGuarda()) &&
       atacanteDoLado &&
       !info.ignoraBloqueio &&
       posturaCorreta;
 
+    if (info.anulacaoSwan) return { bloqueado: bloqueando, aplicouAnulacao: !bloqueando };
+    if (info.seloPapel) {
+      return { bloqueado: bloqueando,
+        aplicouPrisao: !bloqueando && !this.prisaoPapel && this.estado !== ESTADOS.CAPTURED };
+    }
+    const danoAnulado = this.swan?.anulaDano(info.atacante);
     if (bloqueando) {
+      if (this.combateNevoa) this.combateNevoa.recuoGuarda = 0.13;
       // Defesa: chip mínimo + recuo curto; bloquear quebra o combo recebido.
-      const chip = Math.floor(info.dano * 0.15);
+      const comEscudo = this.swan && !this.swan.escudo;
+      if (comEscudo) this.swan.receberNoEscudo();
+      if (this.tesoura) this.jogo.audio.tesoura("fecha");
+      if (this.papel) this.papel.estilhacar(this.x + this.facing * 16, this.y - 110, 4);
+      if (this.pedra) {
+        this.jogo.particulas.faiscas(this.x + this.facing * 17, this.y - 113, 6, "#a5a9b1", 108, this);
+        this.jogo.audio.pedra("pedra");
+      }
+      const chip = info.transferencia || danoAnulado ? 0 : Math.floor(info.dano * (comEscudo ? 0.08 : 0.15));
       this.hp = Math.max(0, this.hp - chip);
       this.vx = (this.x < info.origemX ? -1 : 1) * 90;
       this.ganharEspecial(CONFIG.especial.ganhoAoApanhar * 0.3);
@@ -601,7 +675,7 @@ class Fighter {
     // Scaling de dano: hits consecutivos causam progressivamente menos dano,
     // desincentivando combos longos sem eliminar a mecânica de combo.
     const scalingIdx = Math.min(this.comboRecebido, cc.scalingDano.length - 1);
-    const dano = Math.max(
+    const dano = danoAnulado ? 0 : info.transferencia ? Math.min(this.hp, info.dano) : Math.max(
       1,
       Math.round(info.dano * cc.scalingDano[scalingIdx]),
     );
@@ -632,7 +706,7 @@ class Fighter {
       return { bloqueado: false, ko: true, dano };
     } else if (derruba) {
       this.irPara(ESTADOS.KNOCKDOWN, true);
-      this.vy = -260;
+      this.vy = info.impulsoVertical ?? -260;
       this.noChao = false;
       // Knockdown forçado pelo limite de hits: zera o contador para o próximo ciclo.
       if (this.comboRecebido >= cc.hitMaxSequencia) this.comboRecebido = 0;
@@ -645,7 +719,17 @@ class Fighter {
 
   // ---- Atualização por quadro ----------------------------------------------
   atualizar(dt, podeControlar) {
+    const noChaoAnterior = this.noChao;
+    if (podeControlar && this.prisaoPapel) {
+      this.prisaoPapel.restante -= dt;
+      if (this.prisaoPapel.restante <= 1e-8) {
+        this.prisaoPapel.dono.papel.estilhacar(this.x, this.y - 81, 12);
+        this.prisaoPapel = null;
+      }
+    }
     this.estadoTempo += dt;
+    this.roe?.atualizar(dt, podeControlar);
+    this.combateNevoa?.atualizarAura(dt);
     if (this.flashTimer > 0) this.flashTimer -= dt;
     if (this.janelaCancel > 0) this.janelaCancel -= dt;
     if (this.invencivel > 0) this.invencivel -= dt;
@@ -671,10 +755,11 @@ class Fighter {
     }
 
     // Pensamento da IA acontece junto do controle (gera intenções deste frame).
-    if (podeControlar && this.controle.atualizar)
+    if (podeControlar && !this.prisaoPapel && this.controle.atualizar)
       this.controle.atualizar(dt, this);
 
-    if (podeControlar) this._processarInput();
+    if (podeControlar && this.prisaoPapel) this.controle.consumir();
+    else if (podeControlar) this._processarInput();
     if (this.estado === ESTADOS.TELEPORT) this._atualizarTeleporte();
     if (this.estado === ESTADOS.SHADOW_GUARD && this.estadoTempo >= this.perfil.defesaSombria.duracao) {
       this.irPara(ESTADOS.IDLE, true);
@@ -689,11 +774,16 @@ class Fighter {
         this.jogo.particulas.folhas(this.x + Math.cos(angulo) * 44, this.y - 12 + Math.sin(angulo) * 8, 1, 45);
       }
     }
+    this.loraine?.antesDaFisica(dt, podeControlar);
+    this.tesoura?.antesDaFisica(dt, podeControlar);
+    if (this.prisaoPapel) this.vx = 0;
     this._fisica(dt);
+    if (this.prisaoPapel) this.x = this.prisaoPapel.x;
     this._transicoes();
+    if (podeControlar) this.pedra?.movimento(dt, noChaoAnterior);
 
     if (this.estado === ESTADOS.WALK || this.estado === ESTADOS.JUMP || this.estado === ESTADOS.BLOCK ||
-      (this.estado === ESTADOS.IDLE && this.perfil.repousoBracos))
+      (this.estado === ESTADOS.IDLE && (this.perfil.repousoBracos || this.swan)))
       this.anim.tocar(this._animDoEstado(this.estado));
     this.anim.atualizar(dt);
 
@@ -703,13 +793,19 @@ class Fighter {
 
     // Lança projétil/super no frame ativo de FIREBALL/SPECIAL.
     if (
-      (this.estado === ESTADOS.FIREBALL || (this.estado === ESTADOS.SPECIAL && !this.perfil.especial)) &&
+      (this.estado === ESTADOS.FIREBALL || (this.estado === ESTADOS.SPECIAL && !this.perfil.especial && !this.roe && !this.combateNevoa && !this.richard && !this.swan && !this.pedra && !this.papel && !this.tesoura)) &&
       !this.projetilLancado &&
       this._golpeAtivo()
     ) {
       this.jogo.projeteis.push(new Projetil(this, this.golpeAtual));
       this.projetilLancado = true;
-      if (this.perfil.projetil?.[this.golpeAtual]?.som === "grave") this.jogo.audio.graveGreeg();
+      if (this.tesoura) this.jogo.audio.tesoura("corte");
+      else if (this.papel) this.jogo.audio.papel("voo");
+      else if (this.pedra) this.jogo.audio.pedra("disparo");
+      else if (this.richard) this.jogo.audio.pulsoRichard("pulso");
+      else if (this.swan) this.jogo.audio.swan(this.golpeAtual === "raio_swan" ? "raio" : "orbe");
+      else if (this.roe) this.jogo.audio.guitarraRoe(165);
+      else if (this.perfil.projetil?.[this.golpeAtual]?.som === "grave") this.jogo.audio.graveGreeg();
       else if (this.golpeAtual === "sonic") this.jogo.audio.ondaSonica();
       else if (this.perfil.projetil?.[this.golpeAtual]?.forma === "meia-lua") this.jogo.audio.capoeira("projetil");
       else this.jogo.audio.projetil();
@@ -717,7 +813,33 @@ class Fighter {
   }
 
   _processarInput() {
-    const acoes = this.controle.consumir();
+    let acoes = this.controle.consumir();
+    if (this.tesoura) {
+      if (this.tesoura.comando(acoes)) return;
+      acoes = acoes.filter((acao) => !["soco", "especial", "provoca"].includes(acao));
+    }
+    if (this.papel) {
+      if (this.papel.comando(acoes)) return;
+      acoes = acoes.filter((acao) => !Object.hasOwn(PODERES_PAPEL, acao));
+    }
+    if (this.pedra) {
+      if (this.pedra.comando(acoes)) return;
+      acoes = acoes.filter((acao) => !Object.hasOwn(PODERES_PEDRA, acao));
+    }
+    if (this.swan) {
+      if (this.swan.comando(acoes)) return;
+      acoes = acoes.filter((acao) => !Object.hasOwn(this.swan.recargas, acao));
+    }
+    if (this.richard) {
+      if (this.richard.comando(acoes)) return;
+      acoes = acoes.filter((acao) => !PODERES_RICHARD[acao]);
+    }
+    if (this.combateNevoa) {
+      if (this.combateNevoa.comando(acoes)) return;
+      acoes = acoes.filter((acao) => !this.combateNevoa.poderes[acao]);
+    }
+    if (this.loraine?.comando(acoes)) return;
+    if (acoes.includes("provoca") && this.roe?.iniciar(true)) return;
 
     /* --- CANCELAMENTO DE COMBO -------------------------------------------
        Se um golpe CANCELÁVEL acertou e ainda estamos na janela, um novo
@@ -735,7 +857,7 @@ class Fighter {
         this._somChute();
         return;
       }
-      if (acoes.includes("soco")) {
+      if (!this.roe && acoes.includes("soco")) {
         this.comboContador++;
         // Cancelamento em combo parte sempre de uma pose de ataque (em pé):
         // não há agachamento aqui, então soco alto padrão.
@@ -745,6 +867,7 @@ class Fighter {
       }
       if (
         acoes.includes("especial") &&
+        !this.roe &&
         !this.perfil.teleporte &&
         this.podeUsarEspecial() &&
         (!this.perfil.especial || this.noChao || this.perfil.vooPermanente)
@@ -835,7 +958,7 @@ class Fighter {
       }
       if (acoes.includes("chute")) {
         this.comboContador = 1;
-        this.iniciarChute(agachado, !this.noChao);
+        this.iniciarChute(this.roe || this.combateNevoa || this.richard || this.swan || this.pedra || this.papel || this.tesoura ? querAgacha : agachado, !this.noChao);
         this._somChute();
         return;
       }
@@ -843,7 +966,9 @@ class Fighter {
         this.iniciarProjetil(agachado);
         return;
       }
-      if (acoes.includes("provoca") && this.noChao) {
+      if (this.roe && this.noChao && this.roe.tentarEsquiva()) return;
+      if (this.perfil.moox && this.noChao && this.combateNevoa.tentarEsquiva()) return;
+      if (!this.roe && acoes.includes("provoca") && this.noChao) {
         if (this.perfil.invocacaoRaios) {
           this._iniciarRaios();
         } else if (this.perfil.defesaSombria) {
@@ -872,8 +997,9 @@ class Fighter {
 
       if (!this.noChao) {
         // Controle direcional no ar: segura ← ou → para mover lateralmente.
-        if (querDir) this.vx = CONFIG.movimento.velPuloLateral;
-        else if (querEsq) this.vx = -CONFIG.movimento.velPuloLateral;
+        const velocidade = CONFIG.movimento.velPuloLateral * (this.perfil.controleAereo ?? 1);
+        if (querDir) this.vx = velocidade;
+        else if (querEsq) this.vx = -velocidade;
         // Sem tecla: momentum atual é preservado (sem atrito no ar — ver _fisica).
         this.irPara(ESTADOS.JUMP);
         return;
@@ -934,7 +1060,8 @@ class Fighter {
       const dir = Number(this.controle.quer("direita")) - Number(this.controle.quer("esquerda"));
       this.vx = dir * velocidade;
     } else if (!this.noChao) {
-      this.vy += GRAVIDADE * dt;
+      const gravidade = this.loraine && this.podeAgir() ? 0.87 : 1;
+      this.vy += GRAVIDADE * gravidade * dt;
     }
     this.x += this.vx * dt;
     this.y += this.vy * dt;
@@ -966,6 +1093,7 @@ class Fighter {
       this.vy = 0;
       this.noChao = true;
       if (estavaNoAr) {
+        this.loraine?.pousar();
         // Poeira ao pousar (NOVO).
         this.jogo.particulas.poeira(
           this.x,
@@ -981,7 +1109,7 @@ class Fighter {
       this.noChao = false;
     }
 
-    const margem = 40;
+    const margem = this.tesoura?.fundidos ? 105 : this.tesoura ? 70 : 40;
     if (this.x < margem) this.x = margem;
     if (this.x > MUNDO_L - margem) this.x = MUNDO_L - margem;
   }
@@ -1066,6 +1194,10 @@ class Fighter {
 
   limitarVooNaArena() {
     if (this.perfil.vooPermanente) this.x = Math.max(40, Math.min(MUNDO_L - 40, this.x));
+    else if (this.tesoura) {
+      const margem = this.tesoura.fundidos ? 105 : 70;
+      this.x = Math.max(margem, Math.min(MUNDO_L - margem, this.x));
+    }
   }
 
   _transicoes() {
@@ -1098,7 +1230,7 @@ class Fighter {
       case ESTADOS.FIREBALL:
       case ESTADOS.SPECIAL:
       case ESTADOS.LIGHTNING:
-        if (!this.patrulha && this.anim.terminou) this.irPara(ESTADOS.IDLE, true);
+        if (!this.richard?.ativo && !this.patrulha && this.anim.terminou) this.irPara(ESTADOS.IDLE, true);
         break;
       case ESTADOS.HIT:
         if (this.anim.terminou && this.estadoTempo > 0.25)
@@ -1313,6 +1445,24 @@ class Fighter {
       this.anim.anim,
       this.anim.frame,
     );
+    if (this.tesoura) {
+      this._desenharSombra(ctx);
+      const piscando = this.invencivel > 0 && Math.floor(this.invencivel * 14) % 2 === 0;
+      this.tesoura.desenhar(ctx, fr, !piscando);
+      if (this.prisaoPapel) PapelCombate.desenharPrisao(ctx, this);
+      if (debug) {
+        ctx.save();
+        ctx.strokeStyle = "#86fefe";
+        for (const b of this.tesoura.caixas()) ctx.strokeRect(b.x, b.y, b.w, b.h);
+        const hit = this.hitbox();
+        if (hit) {
+          ctx.strokeStyle = "#f77191";
+          ctx.strokeRect(hit.x, hit.y, hit.w, hit.h);
+        }
+        ctx.restore();
+      }
+      return;
+    }
     const spriteLuta = this.recursos.manifest.players[this.personagem]?.spriteLuta;
     const escala = ESCALA * (spriteLuta?.escala ?? this.perfil.escalaSprite ?? 1);
     const dw = this.recursos.frameW * escala;
@@ -1322,6 +1472,9 @@ class Fighter {
     const dy = this.y - dh + (spriteLuta?.ajusteY ?? 0) * ESCALA;
 
     this._desenharSombra(ctx); // penumbra no chão, sob o personagem
+    this.roe?.desenhar(ctx);
+    this.loraine?.desenhar(ctx);
+    this.combateNevoa?.desenhar(ctx);
 
     if (this.estado === ESTADOS.SPECIAL && this.perfil.especial?.recargaVento) this._desenharVendaval(ctx);
     if (this.estado === ESTADOS.LIGHTNING) {
@@ -1422,6 +1575,10 @@ class Fighter {
       ctx.translate(-this.x, 0);
     }
 
+    if (this.combateNevoa && this.estado === ESTADOS.ENTRY) {
+      ctx.globalAlpha *= Math.min(1, this.estadoTempo / 0.48);
+    }
+
     // Flicker durante invencibilidade de wakeup (oculta a cada ~2 frames visuais).
     const flickerOculto =
       this.invencivel > 0 && Math.floor(this.invencivel * 14) % 2 === 0;
@@ -1429,7 +1586,11 @@ class Fighter {
     if (fr && fr.ok) {
       if (!flickerOculto) {
         ctx.imageSmoothingEnabled = false;
+        const opacidade = ctx.globalAlpha;
+        if (this.papel && this.estado === ESTADOS.ENTRY)
+          ctx.globalAlpha = opacidade * Math.min(1, 0.12 + this.estadoTempo * 2.4);
         ctx.drawImage(fr.img, dx, dy, dw, dh);
+        ctx.globalAlpha = opacidade;
 
         // FLASH BRANCO: redesenha o sprite tingido respeitando o alpha (NOVO).
         if (this.flashTimer > 0) {
@@ -1463,7 +1624,13 @@ class Fighter {
     }
     ctx.restore();
 
+    this.combateNevoa?.desenharSobre?.(ctx);
     if (defesaSombria) this._desenharEspinhosSombrios(ctx, true);
+    this.richard?.desenhar(ctx);
+    this.swan?.desenhar(ctx, !flickerOculto);
+    this.pedra?.desenharAura(ctx);
+    this.papel?.desenhar(ctx, !flickerOculto);
+    if (this.prisaoPapel) PapelCombate.desenharPrisao(ctx, this);
     const orbe = this.perfil.projetil?.fireball;
     if (this.estado === ESTADOS.FIREBALL && orbe?.forma === "orbe-carmesim" && !this.projetilLancado) {
       const x = this.x + this.facing * (orbe.origem[0] - 9);

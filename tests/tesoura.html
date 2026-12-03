@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<base href="/">
+<title>Tesoura</title>
+<div id="palco">
+  <aside class="painel-combate--p1" hidden><dl></dl></aside>
+  <canvas width="960" height="540"></canvas>
+  <aside class="painel-combate--p2" hidden><dl></dl></aside>
+</div>
+<pre id="resultado">Executando…</pre>
+<script src="src/config.js"></script>
+<script src="src/constantes.js"></script>
+<script src="src/recursos.js"></script>
+<script src="src/animator.js"></script>
+<script src="src/controles.js"></script>
+<script src="src/particulas.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/projetil.js"></script>
+<script src="src/young-fu.js"></script>
+<script src="src/tesoura.js"></script>
+<script src="src/fighter.js"></script>
+<script src="src/selecao.js"></script>
+<script src="src/selecao-visual.js"></script>
+<script src="src/paineis-combate.js"></script>
+<script src="src/jogo.js"></script>
+<script>
+"use strict";
+async function testar() {
+  let total = 0;
+  function ok(teste, mensagem) {
+    if (!teste) throw new Error(mensagem);
+    total++;
+  }
+  const recursos = new Recursos(await carregarManifest());
+  await recursos.precarregar();
+  const arte = recursos.artesSelecao.tesoura;
+  ok(arte.principal.height >= 1080 && arte.retrato.height === arte.retrato.width, "Artes");
+  ok(recursos.armaTesoura && recursos.metamorfoseTesoura.filter(Boolean).length === 4, "Lamina e fusao em quatro etapas");
+  for (const [nome, { meta, frames }] of Object.entries(recursos.dados.tesoura))
+    ok(meta.frames === meta.framesReais && frames.every((f) => f.par), "Dois sprites em " + nome);
+
+  const canvas = document.querySelector("canvas");
+  const ctx = canvas.getContext("2d");
+  const jogo = new Jogo(canvas, recursos, null);
+  jogo.modo = "2p";
+  jogo._iniciarSelect();
+  const indice = PERSONAGENS.indexOf("tesoura");
+  ok(PERSONAGENS.filter((p) => p === "tesoura").length === 1, "Uma ficha para dois integrantes");
+  for (const slot of ["p1", "p2"]) {
+    jogo._alterarCursorSelect(slot, indice);
+    jogo._confirmarSelect(slot);
+    ok(jogo.escolha[slot] === indice, slot + " seleciona Tesoura");
+  }
+  new SelecaoVisual().desenhar(jogo, ctx, performance.now());
+  jogo._desenharLutadorVS(ctx, "tesoura", 480, -1);
+
+  const dt = 1 / 60;
+  function simular(n, passo = dt) {
+    for (let i = 0; i < n; i++) {
+      jogo._atualizar(passo);
+      jogo.hitStop = 0;
+    }
+  }
+  function preparar(slot, distancia = 114) {
+    jogo._criarLutadores();
+    jogo._iniciarRound();
+    jogo.entrada.pressionadas.clear();
+    jogo.entrada.limparPendentes();
+    jogo.tela = TELAS.LUTA;
+    jogo.faseRound = "lutando";
+    jogo.p1.x = MUNDO_L / 2 - distancia / 2;
+    jogo.p2.x = MUNDO_L / 2 + distancia / 2;
+    for (const f of [jogo.p1, jogo.p2]) f.irPara(ESTADOS.IDLE, true);
+    return [jogo[slot], jogo[slot === "p1" ? "p2" : "p1"]];
+  }
+  function tecla(code, pressionada, repeat = false) {
+    window.dispatchEvent(new KeyboardEvent(pressionada ? "keydown" : "keyup", { code, repeat }));
+  }
+  function ativar(code) {
+    tecla(code, true);
+    simular(1);
+    tecla(code, false);
+  }
+
+  for (const [slot, teclas] of Object.entries(TECLAS)) {
+    const { esquerda, direita, pula, agacha, soco, chute, projetil, agarra, especial, defende, provoca } = teclas;
+    let [f, op] = preparar(slot, 630);
+    const lado = f.facing;
+    const frente = lado > 0 ? direita : esquerda;
+    const tras = lado > 0 ? esquerda : direita;
+    ok(f.tesoura.caixas().length === 2 && f.tesoura.posicoes().every((p) => p.lado === lado),
+      slot + " dois corpos espelhados");
+    const [a, b] = f.tesoura.caixas();
+    const menor = Math.min(a.x, b.x);
+    const maior = Math.max(a.x + a.w, b.x + b.w);
+    ok(f.hurtboxAtingida(a) && f.hurtboxAtingida(b) &&
+      !f.hurtboxAtingida({ x: f.x - 2, y: f.y - 100, w: 4, h: 10 }), slot + " caixas individuais sem alvo fantasma");
+    for (const [codigo, direcao] of [[esquerda, -1], [direita, 1]]) {
+      const antes = f.tesoura.posicoes();
+      tecla(codigo, true);
+      simular(24);
+      tecla(codigo, false);
+      const depois = f.tesoura.posicoes();
+      ok(f.estado === ESTADOS.WALK && depois.every((p, i) => (p.x - antes[i].x) * direcao > 0),
+        slot + " caminhada e corrida conjuntas");
+    }
+    ativar(pula);
+    ok(f.estado === ESTADOS.JUMP && f.tesoura.posicoes().every((p) => p.y < CHAO_Y), slot + " ambos saltam");
+    simular(80);
+    tecla(agacha, true);
+    simular(8);
+    ok(f.estado === ESTADOS.CROUCH && f.tesoura.caixas().every((p) => p.h <= 112), slot + " dois agacham");
+    tecla(defende, true);
+    simular(6);
+    ok(f.estaDefendendoBaixo && f.anim.anim === "block_low", slot + " guarda baixa");
+    tecla(agacha, false);
+    simular(3);
+    const bloqueio = f.receberGolpe({ atacante: op, origemX: op.x, dano: 12, knockback: 0 });
+    ok(bloqueio.bloqueado && f.hp === 91, slot + " guarda cruzada normal");
+    tecla(defende, false);
+    tecla(tras, true);
+    simular(460);
+    tecla(tras, false);
+    ok(f.x >= 70 && f.x <= MUNDO_L - 70 && f.tesoura.caixas().every((p) => p.x >= 0 && p.x + p.w <= MUNDO_L),
+      slot + " dois corpos dentro da arena");
+
+    [f, op] = preparar(slot, 115);
+    const impactos = [];
+    const receber = op.receberGolpe.bind(op);
+    op.receberGolpe = (info) => {
+      impactos.push(info.dano);
+      return receber(info);
+    };
+    tecla(soco, true);
+    simular(65);
+    tecla(soco, true, true);
+    simular(15);
+    tecla(soco, false);
+    ok(impactos.length === 2 && impactos.every((d) => d === 8) && op.hp === 77, slot + " dois cortes e dois danos");
+    ok(f.estado === ESTADOS.IDLE && f.tesoura.caixas().length === 2, slot + " finaliza corte duplo");
+
+    [f, op] = preparar(slot, 115);
+    ativar(chute);
+    simular(38);
+    ok(f.tesoura.chuta === 0 && op.hp === 83, slot + " chute da primeira integrante");
+    const indiceChute = f.tesoura.chuta;
+    ativar(chute);
+    ok(f.tesoura.chuta !== indiceChute, slot + " alterna integrante");
+    for (const [codigo, anim] of [[frente, "kick_front"], [tras, "kick_side"], [agacha, "kick_mid"]]) {
+      [f, op] = preparar(slot, 115);
+      tecla(codigo, true);
+      ativar(chute);
+      tecla(codigo, false);
+      ok(f.anim.anim === anim, slot + " " + anim);
+    }
+    [f, op] = preparar(slot, 290);
+    ativar(projetil);
+    simular(64);
+    ok(op.hp === 84 && jogo.projeteis.length === 0, slot + " arco metalico acerta apenas uma vez");
+
+    [f, op] = preparar(slot, 114);
+    ativar(agarra);
+    simular(10);
+    ok(f.captura && op.estado === ESTADOS.CAPTURED &&
+      (f.tesoura.posicoes()[1].x - op.x) * f.facing > 0, slot + " pinca cerca e captura");
+    simular(34);
+    ok(!f.captura && op.hp === 79 && op.estado === ESTADOS.KNOCKDOWN, slot + " alvo liberado");
+
+    [f, op] = preparar(slot, 291);
+    ativar(especial);
+    ok(!f.tesoura.emTransformacao, slot + " especial exige energia");
+    f.especial = 45;
+    ativar(especial);
+    const origem = f.x;
+    simular(20);
+    ok(f.tesoura.emTransformacao && !f.tesoura.gigante && f.especial === 0, slot + " preparacao vulneravel");
+    f.desenhar(ctx, true);
+    jogo.paineisCombate.atualizar(true, jogo.p1, jogo.p2);
+    ok(jogo.paineisCombate.recargas[slot].especial.textContent.includes("ativo"), slot + " painel da transformacao");
+    simular(8);
+    ok(f.tesoura.fundidos && !f.tesoura.gigante && f.tesoura.caixas().length === 1 &&
+      !f.golpeCorporalAtivo(), slot + " fusao intermediaria sem ataque invisivel");
+    for (let i = 0; i < 25 && !f.tesoura.gigante; i++) simular(1);
+    ok(f.tesoura.gigante && f.tesoura.caixas().length === 1 && f.invencivel === 0, slot + " uma forma sem invulnerabilidade");
+    f.desenhar(ctx, true);
+    simular(16);
+    ok(Math.abs(f.x - origem) > 100 && op.hp === 74 && f.tesoura.travouInvestida,
+      slot + " investida real acerta uma vez por 20% antes do arredondamento");
+    simular(62);
+    ok(!f.tesoura.emTransformacao && f.tesoura.caixas().length === 2 && f.hp === 92 &&
+      op.hp === 74 && f.tesoura.recargas.especial > 15, slot + " reconstitui dois corpos e preserva vida");
+
+    [f, op] = preparar(slot, 298);
+    f.especial = 45;
+    tecla(TECLAS[op.slot].defende, true);
+    ativar(especial);
+    simular(106);
+    ok(op.hp === 90 && !f.tesoura.gigante, slot + " investida bloqueavel");
+    [f, op] = preparar(slot, 465);
+    f.especial = 45;
+    ativar(especial);
+    for (let i = 0; i < 52 && !f.tesoura.gigante; i++) simular(1);
+    const res = f.receberGolpe({ atacante: op, origemX: op.x, dano: 7, knockback: 0 });
+    ok(res.dano === 7 && f.hp === 85 && !f.tesoura.gigante && f.tesoura.caixas().length === 2,
+      slot + " dano interrompe investida e restaura corpos");
+
+    [f, op] = preparar(slot, 114);
+    const giros = [];
+    const recebeGiro = op.receberGolpe.bind(op);
+    op.receberGolpe = (info) => { giros.push(info.dano); return recebeGiro(info); };
+    ativar(provoca);
+    const fase0 = f.tesoura.posicoes()[0].x - f.x;
+    simular(20);
+    ok(f.tesoura.emGiro && !f.tesoura.gigante && f.tesoura.caixas().length === 2 &&
+      f.tesoura.posicoes()[0].x - f.x !== fase0, slot + " dois integrantes giram em eixo compartilhado");
+    f.desenhar(ctx, true);
+    simular(100);
+    ok(!f.tesoura.emGiro && giros.length === 4 && giros.every((d) => d === 92 * 0.03) &&
+      f.tesoura.recargas.provoca > 9, slot + " giro termina com quatro impactos");
+    ativar(provoca);
+    ok(!f.tesoura.emGiro, slot + " giro respeita recarga");
+
+    [f, op] = preparar(slot, 288);
+    const contatoArea = op.hurtbox();
+    ok(op.tesoura.caixas().every((caixa) => colideAABB(contatoArea, caixa)), slot + " area abrange os dois");
+    const projetilLargo = new Projetil(f, "fireball");
+    projetilLargo.raio = 90;
+    projetilLargo.x = op.x;
+    projetilLargo.y = op.y - 96;
+    projetilLargo.vx = 0;
+    jogo.projeteis.push(projetilLargo);
+    simular(5);
+    ok(op.hp === 84 && !jogo.projeteis.length && op.comboRecebido === 1, slot + " area nao duplica dano na vida comum");
+    for (let i = 0; i < 2; i++) {
+      const corpo = op.tesoura.caixas()[i];
+      const tiro = new Projetil(f, "fireball");
+      const anterior = op.hp;
+      tiro.raio = 4;
+      tiro.x = corpo.x + corpo.w / 2;
+      tiro.y = corpo.y + 30;
+      tiro.vx = 0;
+      jogo.projeteis.push(tiro);
+      simular(1);
+      ok(op.hp < anterior && !jogo.projeteis.length, slot + " integrante " + (i + 1) + " recebe dano na mesma vida");
+    }
+    ok(op.recuperarVida(3) === 3 && op.tesoura.caixas().length === 2, slot + " recupera vida compartilhada");
+    op.receberGolpe({ atacante: f, origemX: f.x, dano: 900, knockback: 0 });
+    simular(1);
+    ok(op.hp === 0 && op.estado === ESTADOS.DEFEAT && op.tesoura.caixas().length === 2, slot + " derrota conjunta");
+    jogo._iniciarRound();
+    ok(op.hp === 92 && !op.tesoura.gigante && op.tesoura.recargas.especial === 0, slot + " reinicio");
+  }
+
+  const [a, b] = preparar("p1", 490);
+  a.especial = b.especial = 45;
+  tecla(TECLAS.p1.especial, true);
+  tecla(TECLAS.p2.especial, true);
+  simular(40);
+  ok(a.tesoura.gigante && b.tesoura.gigante && a.tesoura !== b.tesoura, "Transformacoes independentes");
+  jogo._encerrarRound("p1", false);
+  ok(!a.tesoura.gigante && !b.tesoura.gigante && !jogo.projeteis.length, "Fim restaura as duplas");
+  const [ia] = preparar("p2", 260);
+  ia.controle = new ControleIA("medio");
+  ia.especial = 45;
+  simular(1);
+  ok(ia.tesoura.emTransformacao, "IA comanda uma unica dupla");
+  const [trinta] = preparar("p1", 710);
+  ativar(TECLAS.p1.provoca);
+  simular(58, 1 / 30);
+  ok(trinta.tesoura.emGiro && trinta.tesoura.caixas().length === 2, "Giro ativo antes de 2 s a 30 Hz");
+  simular(4, 1 / 30);
+  ok(!trinta.tesoura.emGiro && trinta.tesoura.recargas.provoca > 9, "Giro termina a 30 Hz e conserva recarga");
+  document.querySelector("#resultado").textContent = total + " verificacoes OK";
+}
+testar().catch((erro) => {
+  document.querySelector("#resultado").textContent = erro.stack;
+});
+</script>

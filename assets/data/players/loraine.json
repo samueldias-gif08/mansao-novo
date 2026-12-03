@@ -1,0 +1,510 @@
+{
+  "nome": "LORAINE",
+  "retrato": "loraine-retrato.png",
+  "ficha": {
+    "estilo": "Lutas no ar",
+    "lore": [
+      "Combate aéreo e luz.",
+      "Uma lutadora refinada que domina o ar com chutes e energia sobrenatural."
+    ],
+    "atributos": {
+      "forca": 4.3,
+      "velocidade": 4.5,
+      "defesa": 3.6,
+      "especial": 4.6
+    },
+    "dificuldade": 4
+  },
+  "combate": {
+    "loraine": true,
+    "vida": 84,
+    "escalaSprite": 1.06,
+    "velocidade": 1.12,
+    "impulsoPulo": 1.09,
+    "controleAereo": 1.25,
+    "caminhada": 0.3,
+    "entradaAndando": 0.64,
+    "hurtboxes": {
+      "normal": [
+        55,
+        182
+      ],
+      "baixa": [
+        65,
+        105
+      ]
+    },
+    "avancoAgarrar": 92,
+    "maxCombo": 2,
+    "fraseVitoria": "Você nunca esteve à minha altura.",
+    "projetil": {
+      "fireball": {
+        "nome": "Orbe Sombria",
+        "forma": "orbe-sombrio",
+        "dano": 8,
+        "vel": 500,
+        "cor": "#ac71eb",
+        "raio": 13,
+        "origem": [
+          48,
+          -123
+        ],
+        "tempoVida": 1.4,
+        "knockback": 120
+      },
+      "luz": {
+        "nome": "Luz Absoluta",
+        "forma": "laser",
+        "dano": 13,
+        "vel": 0,
+        "cor": "#fff0b1",
+        "raio": 17,
+        "origem": [
+          36,
+          -110
+        ],
+        "alcance": 420,
+        "propagacao": 950,
+        "rastro": 145,
+        "tempoVida": 0.64,
+        "knockback": 170
+      }
+    }
+  },
+  "animacoes": {
+    "entry": {
+      "frames": 9,
+      "fps": 11,
+      "loop": false,
+      "poses": [
+        21,
+        2,
+        20,
+        3,
+        20,
+        0,
+        19,
+        1,
+        0
+      ]
+    },
+    "idle": {
+      "frames": 4,
+      "fps": 5,
+      "loop": true,
+      "poses": [
+        0,
+        0,
+        1,
+        1
+      ]
+    },
+    "walk_forward": {
+      "frames": 4,
+      "fps": 9,
+      "loop": true,
+      "poses": [
+        2,
+        20,
+        3,
+        20
+      ]
+    },
+    "walk": {
+      "frames": 4,
+      "fps": 8,
+      "loop": true,
+      "poses": [
+        3,
+        20,
+        2,
+        20
+      ]
+    },
+    "run": {
+      "frames": 4,
+      "fps": 12,
+      "loop": true,
+      "poses": [
+        4,
+        21,
+        4,
+        21
+      ]
+    },
+    "jump": {
+      "frames": 4,
+      "fps": 15,
+      "loop": false,
+      "poses": [
+        24,
+        5,
+        23,
+        6
+      ]
+    },
+    "fall": {
+      "frames": 3,
+      "fps": 12,
+      "loop": false,
+      "poses": [
+        23,
+        6,
+        6
+      ]
+    },
+    "land": {
+      "frames": 3,
+      "fps": 20,
+      "loop": false,
+      "poses": [
+        7,
+        8,
+        0
+      ]
+    },
+    "crouch": {
+      "frames": 2,
+      "fps": 17,
+      "loop": false,
+      "poses": [
+        7,
+        8
+      ]
+    },
+    "voo_circular": {
+      "frames": 8,
+      "fps": 20,
+      "loop": false,
+      "poses": [
+        5,
+        22,
+        9,
+        9,
+        9,
+        23,
+        6,
+        7
+      ]
+    },
+    "kick": {
+      "frames": 5,
+      "fps": 16,
+      "loop": false,
+      "poses": [
+        24,
+        10,
+        10,
+        24,
+        0
+      ]
+    },
+    "kick_jump": {
+      "frames": 5,
+      "fps": 16,
+      "loop": false,
+      "poses": [
+        23,
+        9,
+        9,
+        23,
+        6
+      ]
+    },
+    "fireball": {
+      "frames": 5,
+      "fps": 12,
+      "loop": false,
+      "poses": [
+        0,
+        25,
+        11,
+        11,
+        0
+      ]
+    },
+    "grab": {
+      "frames": 8,
+      "fps": 13,
+      "loop": false,
+      "poses": [
+        0,
+        12,
+        26,
+        26,
+        26,
+        26,
+        10,
+        0
+      ]
+    },
+    "block": {
+      "frames": 1,
+      "fps": 6,
+      "loop": true,
+      "poses": [
+        13
+      ]
+    },
+    "block_low": {
+      "frames": 1,
+      "fps": 12,
+      "loop": false,
+      "poses": [
+        8
+      ]
+    },
+    "queda_celestial": {
+      "frames": 18,
+      "fps": 16,
+      "loop": false,
+      "poses": [
+        5,
+        5,
+        14,
+        14,
+        14,
+        14,
+        14,
+        14,
+        14,
+        14,
+        14,
+        14,
+        14,
+        14,
+        14,
+        14,
+        14,
+        14
+      ]
+    },
+    "impacto_celestial": {
+      "frames": 5,
+      "fps": 16,
+      "loop": false,
+      "poses": [
+        27,
+        27,
+        7,
+        1,
+        0
+      ]
+    },
+    "luz": {
+      "frames": 7,
+      "fps": 12,
+      "loop": false,
+      "poses": [
+        25,
+        25,
+        19,
+        15,
+        15,
+        15,
+        1
+      ]
+    },
+    "hit": {
+      "frames": 3,
+      "fps": 12,
+      "loop": false,
+      "poses": [
+        16,
+        16,
+        0
+      ]
+    },
+    "knockdown": {
+      "frames": 5,
+      "fps": 12,
+      "loop": false,
+      "poses": [
+        16,
+        16,
+        18,
+        17,
+        17
+      ]
+    },
+    "getup": {
+      "frames": 5,
+      "fps": 14,
+      "loop": false,
+      "poses": [
+        17,
+        18,
+        18,
+        8,
+        0
+      ]
+    },
+    "victory": {
+      "frames": 6,
+      "fps": 7,
+      "loop": true,
+      "poses": [
+        0,
+        1,
+        19,
+        19,
+        19,
+        19
+      ]
+    },
+    "ko": {
+      "frames": 3,
+      "fps": 12,
+      "loop": false,
+      "poses": [
+        16,
+        18,
+        17
+      ]
+    },
+    "defeat": {
+      "frames": 3,
+      "fps": 12,
+      "loop": false,
+      "poses": [
+        16,
+        18,
+        17
+      ]
+    }
+  },
+  "golpes": {
+    "voo_circular": {
+      "startup": 6,
+      "ativo": 11,
+      "recovery": 12,
+      "dano": 10,
+      "knockback": 131,
+      "alcance": [
+        10,
+        117
+      ],
+      "altura": [
+        -129,
+        -28
+      ],
+      "cancelavel": true,
+      "corImpacto": "#c69aff"
+    },
+    "kick": {
+      "startup": 4,
+      "ativo": 6,
+      "recovery": 10,
+      "dano": 9,
+      "knockback": 143,
+      "alcance": [
+        12,
+        115
+      ],
+      "altura": [
+        -151,
+        -63
+      ],
+      "cancelavel": true
+    },
+    "kick_jump": {
+      "startup": 4,
+      "ativo": 6,
+      "recovery": 10,
+      "dano": 8,
+      "knockback": 125,
+      "alcance": [
+        10,
+        110
+      ],
+      "altura": [
+        -133,
+        -35
+      ],
+      "cancelavel": true
+    },
+    "queda_celestial": {
+      "startup": 0,
+      "ativo": 0,
+      "recovery": 0,
+      "dano": 0,
+      "knockback": 0,
+      "alcance": [
+        0,
+        0
+      ],
+      "altura": [
+        0,
+        0
+      ]
+    },
+    "impacto_celestial": {
+      "startup": 0,
+      "ativo": 5,
+      "recovery": 20,
+      "dano": 14,
+      "knockback": 184,
+      "alcance": [
+        -85,
+        100
+      ],
+      "altura": [
+        -61,
+        3
+      ],
+      "derruba": true,
+      "tipo_altura": "baixo",
+      "corImpacto": "#f8d89e"
+    },
+    "fireball": {
+      "startup": 10,
+      "ativo": 6,
+      "recovery": 0,
+      "dano": 8,
+      "knockback": 120,
+      "alcance": [
+        0,
+        0
+      ],
+      "altura": [
+        0,
+        0
+      ]
+    },
+    "luz": {
+      "startup": 15,
+      "ativo": 8,
+      "recovery": 0,
+      "dano": 13,
+      "knockback": 170,
+      "alcance": [
+        0,
+        0
+      ],
+      "altura": [
+        0,
+        0
+      ]
+    },
+    "agarra": {
+      "startup": 5,
+      "ativo": 6,
+      "recovery": 13,
+      "dano": 12,
+      "knockback": 180,
+      "alcance": [
+        12,
+        81
+      ],
+      "altura": [
+        -148,
+        -36
+      ],
+      "captura": 0.28,
+      "projecao": true,
+      "alvoNoChao": true,
+      "ignoraBloqueio": true,
+      "derruba": true
+    }
+  }
+}

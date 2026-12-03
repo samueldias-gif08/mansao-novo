@@ -1,0 +1,210 @@
+{
+  "nome": "DR. RICHARD",
+  "retrato": "richard-retrato.png",
+  "ficha": {
+    "cidade": "SÃO PAULO",
+    "estilo": "Tiririca",
+    "lore": [
+      "Recuperação e absorção de vida.",
+      "Médico reservado que luta no ritmo da Tiririca."
+    ],
+    "atributos": {
+      "forca": 3.6,
+      "velocidade": 4.4,
+      "defesa": 4,
+      "especial": 4.75
+    },
+    "dificuldade": 4
+  },
+  "combate": {
+    "richard": true,
+    "vida": 90,
+    "velocidade": 1.08,
+    "caminhada": 0.3,
+    "impulsoPulo": 1.05,
+    "entradaAndando": 0.46,
+    "repousoBracos": 4,
+    "avancoAgarrar": 135,
+    "maxCombo": 1,
+    "chutes": [
+      "kick"
+    ],
+    "chuteAvanco": "kick_front",
+    "fraseEntrada": "Vamos analisar o seu estado de saúde.",
+    "fraseVitoria": "Diagnóstico concluído: derrota.",
+    "hurtboxes": {
+      "normal": [
+        57,
+        187
+      ],
+      "baixa": [
+        66,
+        119
+      ]
+    },
+    "projetil": {
+      "fireball": {
+        "nome": "Pulso Vital",
+        "forma": "pulso-vital",
+        "dano": 7,
+        "vel": 640,
+        "raio": 12,
+        "origem": [
+          49,
+          -132
+        ],
+        "tempoVida": 1.4,
+        "knockback": 135,
+        "cor": "#4ebafa"
+      },
+      "transferencia": {
+        "nome": "Transferência Vital",
+        "forma": "pulso-vital",
+        "dano": 0,
+        "vel": 1050,
+        "raio": 15,
+        "origem": [
+          48,
+          -129
+        ],
+        "tempoVida": 0.28,
+        "knockback": 95,
+        "cor": "#56eabb"
+      }
+    }
+  },
+  "animacoes": {
+    "entry": {"frames": 14,"fps": 12,"loop": false,"poses": [37,2,3,2,3,38,39,39,40,25,26,27,28,25]},
+    "idle": {"frames": 8,"fps": 16,"loop": true,"poses": [25,25,26,26,27,27,28,28]},
+    "idle_arms": {"frames": 10,"fps": 8,"loop": true,"poses": [24,38,37,37,37,0,0,37,37,37]},
+    "walk": {"frames": 6,"fps": 12,"loop": true,"poses": [3,3,1,2,2,1]},
+    "walk_forward": {"frames": 6,"fps": 12,"loop": true,"poses": [2,2,1,3,3,1]},
+    "run": {"frames": 8,"fps": 18,"loop": true,"poses": [29,29,30,30,31,31,32,32]},
+    "jump": {"frames": 4,"fps": 18,"loop": false,"poses": [7,16,5,5]},
+    "fall": {"frames": 3,"fps": 15,"loop": false,"poses": [5,6,6]},
+    "land": {"frames": 4,"fps": 20,"loop": false,"poses": [7,7,9,1]},
+    "crouch": {"frames": 4,"fps": 18,"loop": false,"poses": [25,7,33,33]},
+    "block": {"frames": 3,"fps": 20,"loop": false,"poses": [1,9,9]},
+    "block_low": {"frames": 3,"fps": 20,"loop": false,"poses": [7,33,34]},
+    "kick": {
+      "frames": 9,
+      "fps": 30,
+      "loop": false,
+      "poses": [
+        1,
+        7,
+        16,
+        15,
+        15,
+        15,
+        16,
+        7,
+        1
+      ]
+    },
+    "kick_front": {
+      "frames": 9,
+      "fps": 30,
+      "loop": false,
+      "poses": [
+        1,
+        16,
+        16,
+        13,
+        13,
+        13,
+        16,
+        1,
+        1
+      ]
+    },
+    "kick_side": {
+      "frames": 9,
+      "fps": 30,
+      "loop": false,
+      "poses": [
+        23,
+        1,
+        16,
+        15,
+        15,
+        15,
+        16,
+        23,
+        1
+      ]
+    },
+    "kick_mid": {
+      "frames": 9,
+      "fps": 30,
+      "loop": false,
+      "poses": [
+        7,
+        33,
+        34,
+        35,
+        35,
+        35,
+        36,
+        33,
+        1
+      ]
+    },
+    "kick_jump": {
+      "frames": 9,
+      "fps": 30,
+      "loop": false,
+      "poses": [
+        5,
+        16,
+        16,
+        13,
+        13,
+        13,
+        6,
+        6,
+        5
+      ]
+    },
+    "grab": {"frames": 15,"fps": 24,"loop": false,"poses": [1,1,17,17,17,17,17,18,18,18,18,18,7,7,1]},
+    "fireball": {
+      "frames": 13,
+      "fps": 30,
+      "loop": false,
+      "poses": [
+        1,
+        10,
+        10,
+        10,
+        10,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        10,
+        1
+      ]
+    },
+    "cura_rapida": {"frames": 13,"fps": 20,"loop": false,"poses": [1,23,10,10,10,10,10,10,11,11,10,23,1]},
+    "restauracao": {"frames": 39,"fps": 20,"loop": false,"poses": [1,23,23,10,10,10,10,10,10,10,10,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,10,10,23,23,1]},
+    "transferencia": {"frames": 13,"fps": 20,"loop": false,"poses": [1,23,10,10,10,12,12,12,12,12,10,23,1]},
+    "hit": {"frames": 5,"fps": 20,"loop": false,"poses": [19,19,19,7,1]},
+    "knockdown": {"frames": 4,"fps": 18,"loop": false,"poses": [19,19,20,20]},
+    "getup": {"frames": 7,"fps": 20,"loop": false,"poses": [20,21,21,7,7,23,1]},
+    "ko": {"frames": 4,"fps": 18,"loop": false,"poses": [19,22,22,20]},
+    "defeat": {"frames": 8,"fps": 12,"loop": false,"poses": [19,19,7,21,21,22,22,22]},
+    "victory": {"frames": 13,"fps": 10,"loop": false,"poses": [25,40,23,24,24,38,37,37,37,37,37,37,37]},
+    "throw_tech": {"frames": 4,"fps": 20,"loop": false,"poses": [17,19,9,1]}
+  },
+  "golpes": {
+    "kick": {"startup": 6,"ativo": 6,"recovery": 13,"dano": 8,"knockback": 130,"alcance": [13,99],"altura": [-150,-89],"tipo_altura": "alto"},
+    "kick_front": {"startup": 6,"ativo": 6,"recovery": 12,"dano": 8,"knockback": 144,"alcance": [15,104],"altura": [-153,-93],"tipo_altura": "medio"},
+    "kick_side": {"startup": 6,"ativo": 6,"recovery": 16,"dano": 9,"knockback": 159,"alcance": [15,112],"altura": [-152,-83],"tipo_altura": "medio"},
+    "kick_mid": {"startup": 6,"ativo": 6,"recovery": 16,"dano": 7,"knockback": 123,"alcance": [13,130],"altura": [-48,-7],"tipo_altura": "baixo","derruba": true,"corImpacto": "#8be3ff"},
+    "kick_jump": {"startup": 6,"ativo": 6,"recovery": 13,"dano": 8,"knockback": 145,"alcance": [15,101],"altura": [-145,-75],"tipo_altura": "medio"},
+    "fireball": {"startup": 10,"ativo": 5,"recovery": 0,"dano": 7,"knockback": 135,"alcance": [0,0],"altura": [0,0],"tipo_altura": "medio"},
+    "agarra": {"startup": 5,"ativo": 6,"recovery": 16,"dano": 10,"knockback": 170,"alcance": [10,77],"altura": [-140,-32],"tipo_altura": "medio","alvoNoChao": true,"captura": 0.28,"projecao": true,"ignoraBloqueio": true,"derruba": true,"corImpacto": "#8be3ff"}
+  }
+}

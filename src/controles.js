@@ -140,7 +140,10 @@ class ControleTeclado {
     const code = TECLAS[this.slot][nome];
     return code ? this.entrada.estaPressionada(code) : false;
   }
-  // Ações de borda (soco, chute, projetil, agarra, especial, provoca).
+  borda(acao) {
+    return this.entrada.borda(TECLAS[this.slot][acao]);
+  }
+  // Ações de ataque e provocação aguardam consumo pelo lutador.
   consumir() {
     return this.entrada.consumirAcoes(this.slot);
   }
@@ -205,7 +208,7 @@ class ControleIA {
     if (this.queroBaixo) {
       this.segura.add("agacha");
       if (f.estado === ESTADOS.CROUCH) {
-        this.fila.push("soco");
+        this.fila.push(f.combateNevoa || f.richard || f.swan || f.pedra || f.papel || f.tesoura ? "chute" : "soco");
         this.queroBaixo = false;
       }
     }
@@ -214,7 +217,7 @@ class ControleIA {
   _decidir(f, op, ad, dirOp) {
     const c = this.cfg;
     const opAtacando = ESTADOS_GOLPE.has(op.estado);
-    const especialPronto = f.podeUsarEspecial();
+    const especialPronto = !f.richard && !f.swan && !f.pedra && !f.papel && !f.tesoura && f.podeUsarEspecial();
     // Reavalia o mixup baixo a cada decisão (não fica agachado indefinidamente).
     this.queroBaixo = false;
 
@@ -238,6 +241,105 @@ class ControleIA {
       return;
     }
 
+    if (f.tesoura && f.noChao && f.podeAgir()) {
+      const protegido = op.invencivel > 0 || [ESTADOS.BLOCK, ESTADOS.SHELL_GUARD, ESTADOS.SHADOW_GUARD].includes(op.estado);
+      const acao = !protegido && op.noChao && ad >= 160 && ad < 520 && f.tesoura.disponivel("especial") ? "especial"
+        : !opAtacando && ad >= 75 && ad < 155 && f.tesoura.disponivel("provoca") && Math.random() < c.agressao
+          ? "provoca" : ad < 140 && f.tesoura.disponivel("soco") && Math.random() < c.agressao * 0.55 ? "soco" : null;
+      if (acao) {
+        this.fila.push(acao);
+        this.plano = "esperar";
+        return;
+      }
+    }
+
+    if (f.papel && f.noChao && f.podeAgir()) {
+      const ameaca = f.jogo.projeteis.some((p) => {
+        const dx = p.x - f.x;
+        const contato = Math.abs(dx) / Math.max(1, Math.abs(p.vx));
+        return p.dono === op && p.vivo && dx * f.facing > 0 && dx * p.vx < 0 &&
+          contato > 0.43 && contato < 0.83 && p.y > f.y - 176 && p.y < f.y - 28;
+      });
+      const aberto = !op.prisaoPapel && op.invencivel <= 0 &&
+        ![ESTADOS.BLOCK, ESTADOS.SHELL_GUARD, ESTADOS.SHADOW_GUARD].includes(op.estado);
+      const acao = ameaca && f.papel.disponivel("provoca") ? "provoca"
+        : aberto && ad >= 120 && ad < 385 && f.papel.disponivel("soco") ? "soco"
+          : ad >= 180 && ad < 640 && f.papel.disponivel("especial") ? "especial" : null;
+      if (acao) {
+        this.fila.push(acao);
+        this.plano = "esperar";
+        return;
+      }
+    }
+
+    if (f.pedra && f.noChao && f.podeAgir()) {
+      const projEmCurso = f.jogo.projeteis.some((p) => p.dono === op && p.vivo &&
+        Math.abs(p.y - f.y + 90) < 75 && (f.x - p.x) * p.vx > 0 &&
+        Math.abs(p.x - f.x) < 360 && Math.abs(p.x - f.x) > 170);
+      const vulneravel = op.invencivel <= 0 && op.noChao &&
+        ![ESTADOS.BLOCK, ESTADOS.SHELL_GUARD, ESTADOS.SHADOW_GUARD].includes(op.estado);
+      const acao = projEmCurso && f.pedra.disponivel("soco") ? "soco"
+        : vulneravel && ad >= 160 && ad <= 590 && f.pedra.disponivel("especial") ? "especial"
+          : vulneravel && ad < 142 && f.pedra.disponivel("provoca") ? "provoca" : null;
+      if (acao) {
+        this.fila.push(acao);
+        this.plano = "esperar";
+        return;
+      }
+    }
+
+    if (f.swan && f.noChao && f.podeAgir()) {
+      const protegido = op.invencivel > 0 || [ESTADOS.BLOCK, ESTADOS.SHELL_GUARD, ESTADOS.SHADOW_GUARD].includes(op.estado);
+      const acao = !protegido && ad >= 150 && ad < 480 && f.swan.disponivel("especial") ? "especial"
+        : ad <= 113 && f.swan.disponivel("provoca") ? "provoca"
+          : ad > 135 && ad < 610 && f.swan.disponivel("soco") ? "soco" : null;
+      if (acao) {
+        this.fila.push(acao);
+        this.plano = "esperar";
+        return;
+      }
+    }
+
+    if (f.richard && f.noChao && f.podeAgir()) {
+      const falta = 1 - f.hp / f.vidaMax;
+      const ameaca = f.jogo.projeteis.some((p) => p.dono === op && (f.x - p.x) * p.vx > 0);
+      const seguro = ad > 310 && !ameaca;
+      const vulneravel = !op.invencivel && ![ESTADOS.BLOCK, ESTADOS.SHELL_GUARD, ESTADOS.SHADOW_GUARD].includes(op.estado);
+      const acao = falta >= 0.13 && ad > 85 && ad < 310 && vulneravel && f.richard.disponivel("especial")
+        ? "especial" : falta >= 0.23 && seguro && f.richard.disponivel("provoca")
+          ? "provoca" : falta >= 0.09 && seguro && f.richard.disponivel("soco") ? "soco" : null;
+      if (acao) {
+        this.fila.push(acao);
+        this.plano = "esperar";
+        return;
+      }
+      if (falta >= 0.25 && !seguro && !opAtacando && f.richard.disponivel("provoca")) {
+        this.plano = "recuar";
+        return;
+      }
+    }
+
+    if (f.combateNevoa && f.noChao && f.podeAgir()) {
+      const { soco, especial, provoca } = f.combateNevoa.recargas;
+      const acao = ad < 145 && soco <= 0 ? "soco"
+        : ad > 165 && ad < 465 && especial <= 0 ? "especial"
+        : ad > 180 && provoca <= 0 && !f.combateNevoa.dominio ? "provoca" : null;
+      if (acao && Math.random() < c.projChance + 0.23) {
+        this.fila.push(acao);
+        this.plano = "esperar";
+        return;
+      }
+    }
+
+    if (f.roe && f.noChao && f.podeAgir() && ad > c.alcanceAtaque + 20 && ad < 500) {
+      const solo = f.recargaRaios <= 0 && op.noChao && ad < f.perfil.projetil.roe_raio2.alcance;
+      if ((solo || especialPronto) && Math.random() < c.projChance) {
+        this.fila.push(solo ? "provoca" : "especial");
+        this.plano = "esperar";
+        return;
+      }
+    }
+
     // Defender se o oponente ataca de perto (reação).
     if (
       ad < c.alcanceAtaque + 25 &&
@@ -252,11 +354,11 @@ class ControleIA {
       // No alcance: atacar conforme agressividade.
       if (Math.random() < c.agressao) {
         const r = Math.random();
-        if (especialPronto && !f.perfil.defesaCasco && r < 0.18) this.fila.push("especial");
+        if (especialPronto && !f.combateNevoa && !f.perfil.defesaCasco && r < 0.18) this.fila.push("especial");
         else if (r < 0.32) this.fila.push("agarra");
         else if (r < 0.5) this.queroBaixo = true; // soco baixo (mixup)
         else if (f.perfil.vooPermanente && r < 0.58) this.fila.push("provoca");
-        else if (r < 0.74) this.fila.push("soco");
+        else if (!f.richard && !f.swan && !f.pedra && !f.papel && r < 0.74 && (!f.combateNevoa || f.combateNevoa.recargas.soco <= 0)) this.fila.push("soco");
         else this.fila.push("chute");
         this.plano = "aproximar";
       } else {

@@ -10,6 +10,15 @@ const AMBIENTES_SELECT = {
   alessander: ["#c1a0f5", "onda", "Tornado e ondas sônicas"],
   carter: ["#f3cb7a", "folha", "Combate aéreo"],
   greeg: ["#a4e66c", "onda", "Defesa e agarrões"],
+  tesoura: ["#dce6f5", "raio", "Ataques sincronizados e transformação"],
+  papel: ["#e8edf6", "raio", "Papel, aprisionamento e controle de campo"],
+  pedra: ["#bfc4cc", "raio", "Rochas e controle do terreno"],
+  swan: ["#d9deec", "raio", "Defesa, dualidade e contra-ataques"],
+  richard: ["#7bcaff", "raio", "Recuperação e absorção de vida"],
+  moox: ["#eb8a51", "raio", "Névoa espiritual e controle de campo"],
+  "young-fu": ["#c1a9ed", "raio", "Névoa espiritual e controle de campo"],
+  loraine: ["#d9a8ff", "raio", "Combate aéreo e luz"],
+  roe: ["#51e4a3", "raio", "Energia musical e invocação espiritual"],
   morgana: ["#ef557d", "raio", "Agarrões e poderes sobrenaturais"],
 };
 
@@ -158,12 +167,20 @@ class SelecaoVisual {
     }
     const voo = pers === "carter";
     const y = voo ? Math.sin(agora * 0.0037) * 8 : Math.sin(agora * 0.0018) * 2;
-    const escala = Math.min(455 / img.width, (voo ? 302 : 326) / img.height)
-      * (1 + confronto * 0.063 + flash * 0.045);
-    const w = img.width * escala, h = img.height * escala;
+    const cintura = pers === "roe";
+    const escala = cintura
+      ? Math.min(455 / img.width, 570 / img.height)
+      : Math.min(455 / img.width, (voo ? 302 : 326) / img.height);
+    const animacao = 1 + confronto * 0.063 + flash * 0.045;
+    const w = img.width * escala * animacao;
+    const h = img.height * escala * animacao;
     ctx.translate(centro, y - Math.sin(flash * Math.PI * 2) * 5);
     if (!esquerda) ctx.scale(-1, 1);
-    ctx.drawImage(img, -w / 2, (voo ? 332 : 354) - h, w, h);
+    if (cintura) {
+      ctx.drawImage(img, -w / 2, 357 - h * 0.60, w, h);
+    } else {
+      ctx.drawImage(img, -w / 2, (voo ? 332 : 354) - h, w, h);
+    }
     ctx.restore();
   }
 
@@ -301,9 +318,14 @@ class SelecaoVisual {
         ctx.beginPath();
         ctx.rect(x + 1, y + 1, w - 2, h - nomeH - 1);
         ctx.clip();
-        const escala = Math.max(w / img.width, (h - nomeH) / img.height);
-        const iw = img.width * escala, ih = img.height * escala;
-        ctx.drawImage(img, x + (w - iw) / 2, y + Math.min(0, (h - nomeH - ih) * 0.28), iw, ih);
+        if (cel.pers === "roe") {
+          ctx.drawImage(img, 0, 0, 256, 200, x, y, w, h - nomeH);
+        } else {
+          const escala = Math.max(w / img.width, (h - nomeH) / img.height);
+          const iw = img.width * escala, ih = img.height * escala;
+          ctx.drawImage(img, x + (w - iw) / 2,
+            y + Math.min(0, (h - nomeH - ih) * 0.28), iw, ih);
+        }
         ctx.restore();
       } else {
         ctx.textAlign = "center";

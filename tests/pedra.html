@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<base href="/">
+<title>Pedra</title>
+<div id="palco">
+  <aside class="painel-combate--p1" hidden><dl></dl></aside>
+  <canvas width="960" height="540"></canvas>
+  <aside class="painel-combate--p2" hidden><dl></dl></aside>
+</div>
+<pre id="resultado">Executando…</pre>
+<script src="src/config.js"></script>
+<script src="src/constantes.js"></script>
+<script src="src/recursos.js"></script>
+<script src="src/animator.js"></script>
+<script src="src/controles.js"></script>
+<script src="src/particulas.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/projetil.js"></script>
+<script src="src/young-fu.js"></script>
+<script src="src/pedra.js"></script>
+<script src="src/fighter.js"></script>
+<script src="src/selecao.js"></script>
+<script src="src/selecao-visual.js"></script>
+<script src="src/paineis-combate.js"></script>
+<script src="src/jogo.js"></script>
+<script>
+"use strict";
+async function testar() {
+  let total = 0;
+  function ok(condicao, mensagem) {
+    if (!condicao) throw new Error(mensagem);
+    total++;
+  }
+  const recursos = new Recursos(await carregarManifest());
+  await recursos.precarregar();
+  const arte = recursos.artesSelecao.pedra;
+  ok(arte.principal.height === 1536 && arte.retrato.width === arte.retrato.height, "Arte e retrato");
+  ok(Object.keys(recursos.rochasPedra).length === 3, "Texturas rochosas");
+  for (const [nome, { meta }] of Object.entries(recursos.dados.pedra))
+    ok(meta.frames === meta.framesReais, "Sprites de " + nome);
+
+  const canvas = document.querySelector("canvas");
+  const ctx = canvas.getContext("2d");
+  const jogo = new Jogo(canvas, recursos, null);
+  jogo.modo = "2p";
+  jogo._iniciarSelect();
+  const indice = PERSONAGENS.indexOf("pedra");
+  for (const slot of ["p1", "p2"]) {
+    jogo._alterarCursorSelect(slot, indice);
+    jogo._confirmarSelect(slot);
+    ok(jogo.escolha[slot] === indice, slot + " seleciona Pedra");
+  }
+  new SelecaoVisual().desenhar(jogo, ctx, performance.now());
+  const dt = 1 / 60;
+  function simular(n, passo = dt) {
+    for (let i = 0; i < n; i++) {
+      jogo._atualizar(passo);
+      jogo.hitStop = 0;
+    }
+  }
+  function preparar(slot, distancia = 85) {
+    jogo._criarLutadores();
+    jogo._iniciarRound();
+    jogo.entrada.pressionadas.clear();
+    jogo.entrada.limparPendentes();
+    jogo.tela = TELAS.LUTA;
+    jogo.faseRound = "lutando";
+    jogo.p1.x = MUNDO_L / 2 - distancia / 2;
+    jogo.p2.x = MUNDO_L / 2 + distancia / 2;
+    for (const f of [jogo.p1, jogo.p2]) f.irPara(ESTADOS.IDLE, true);
+    return [jogo[slot], jogo[slot === "p1" ? "p2" : "p1"]];
+  }
+  function tecla(code, pressionada, repeat = false) {
+    window.dispatchEvent(new KeyboardEvent(pressionada ? "keydown" : "keyup", { code, repeat }));
+  }
+  function ativar(code) {
+    tecla(code, true);
+    simular(1);
+    tecla(code, false);
+  }
+
+  for (const [slot, teclas] of Object.entries(TECLAS)) {
+    const { esquerda, direita, pula, agacha, soco, chute, projetil, agarra, especial, defende, provoca } = teclas;
+    const frente = slot === "p1" ? direita : esquerda;
+    const recuo = slot === "p1" ? esquerda : direita;
+    let [f, op] = preparar(slot, 640);
+    for (const [code, direcao] of [[esquerda, -1], [direita, 1]]) {
+      const x = f.x;
+      tecla(code, true);
+      simular(24);
+      tecla(code, false);
+      ok((f.x - x) * direcao > 0 && f.estado === ESTADOS.WALK, slot + " andar e correr");
+    }
+    ativar(pula);
+    ok(f.estado === ESTADOS.JUMP && f.y < CHAO_Y, slot + " pulo");
+    simular(75);
+    tecla(agacha, true);
+    simular(8);
+    ok(f.estado === ESTADOS.CROUCH && f.y === CHAO_Y, slot + " pouso e agachamento");
+    tecla(defende, true);
+    simular(6);
+    ok(f.estaDefendendoBaixo && f.anim.anim === "block_low", slot + " guarda baixa");
+    tecla(agacha, false);
+    simular(2);
+    const defesa = f.receberGolpe({ atacante: op, origemX: op.x, dano: 12, knockback: 0 });
+    ok(defesa.bloqueado && f.hp === 99, slot + " bloquear com dano residual");
+    tecla(defende, false);
+    tecla(recuo, true);
+    simular(425);
+    ok(f.x >= 40 && f.x <= MUNDO_L - 40, slot + " limite da arena");
+
+    [f, op] = preparar(slot, 88);
+    ativar(soco);
+    simular(34);
+    ok(!f.pedra.muralha && f.pedra.recargas.soco === 0, slot + " muro exige espaco");
+    ativar(chute);
+    simular(27);
+    ok(op.hp === 87, slot + " chute circular");
+    for (const [code, anim] of [[frente, "kick_front"], [recuo, "kick_side"], [agacha, "kick_mid"]]) {
+      [f, op] = preparar(slot, 87);
+      tecla(code, true);
+      ativar(chute);
+      tecla(code, false);
+      ok(f.anim.anim === anim, slot + " " + anim);
+    }
+    [f, op] = preparar(slot, 265);
+    ativar(projetil);
+    simular(70);
+    ok(op.hp === 90 && !jogo.projeteis.length, slot + " fragmento acerta uma vez");
+    [f, op] = preparar(slot, 82);
+    ativar(agarra);
+    simular(11);
+    ok(f.captura && op.estado === ESTADOS.CAPTURED, slot + " captura");
+    ok(CHAO_Y - op.y > 30, slot + " projecao levanta o adversario durante a captura");
+    simular(35);
+    ok(!f.captura && op.hp === 85 && op.estado === ESTADOS.KNOCKDOWN, slot + " arremesso sincronizado");
+
+    [f, op] = preparar(slot, 230);
+    ativar(soco);
+    simular(23);
+    const muro = f.pedra.muralha;
+    ok(muro?.vida === 30 && f.pedra.recargas.soco > 5 && !op.pedra.muralha, slot + " muro independente");
+    jogo.paineisCombate.atualizar(true, jogo.p1, jogo.p2);
+    ok(jogo.paineisCombate.recargas[slot].soco.textContent.endsWith(" s"), slot + " recarga no painel");
+    ativar(TECLAS[op.slot].projetil);
+    simular(38);
+    ok(muro.vida === 20 && f.hp === 100, slot + " muro absorve projetil");
+    const lado = f.facing;
+    tecla(frente, true);
+    simular(38);
+    tecla(frente, false);
+    const limite = muro.x - lado * (MURALHA_PEDRA.largura + f.hurtbox().w) / 2;
+    ok(Math.abs(f.x - limite) < 0.001, slot + " colisao corporal com muro");
+    const projAlto = new Projetil(op, "fireball");
+    projAlto.y = CHAO_Y - MURALHA_PEDRA.altura - 85;
+    jogo.projeteis.push(projAlto);
+    simular(21);
+    ok(muro.vida === 20 && projAlto.vivo && (projAlto.x - muro.x) * lado < 0,
+      slot + " projetil passa por cima");
+    op.x = muro.x + lado * 57;
+    ativar(TECLAS[op.slot].chute);
+    simular(25);
+    ok(muro.vida === 7 && f.hp === 100, slot + " chute absorvido uma vez");
+    simular(34);
+    ativar(TECLAS[op.slot].chute);
+    simular(17);
+    ok(!f.pedra.muralha && f.pedra.marcas.length > 0, slot + " muro destruido e fragmentado");
+
+    [f, op] = preparar(slot, 260);
+    ativar(soco);
+    for (let i = 0; i < 40 && !f.pedra.muralha; i++) simular(1);
+    const muralha = f.pedra.muralha;
+    ok(muralha, slot + " muralha pronta para teste de tempo");
+    simular(89, 1 / 30);
+    ok(f.pedra.muralha === muralha, slot + " parede ainda ativa antes de 3 s");
+    simular(1, 1 / 30);
+    ok(!f.pedra.muralha && f.pedra.recargas.soco > 2, slot + " expira aos tres segundos a 30 Hz");
+    tecla(soco, true, true);
+    simular(200);
+    ok(!f.pedra.muralha && f.pedra.recargas.soco === 0, slot + " tecla repetida nao invoca");
+
+    [f, op] = preparar(slot, 315);
+    ativar(especial);
+    ok(!f.pedra.invocacao, slot + " meteoro exige energia");
+    f.especial = 30;
+    const previsto = op.x;
+    ativar(especial);
+    simular(32);
+    ok(f.pedra.meteoro?.x === previsto && f.especial === 0 && op.hp === 100, slot + " aviso antes do impacto");
+    f.pedra.desenharTerreno(ctx);
+    const amostras = [];
+    const desenharRocha = PedraCombate.rocha;
+    PedraCombate.rocha = function (ctx, recursos, tipo, x, y, largura, ...resto) {
+      if (largura === 102) amostras.push({ x, y });
+      desenharRocha(ctx, recursos, tipo, x, y, largura, ...resto);
+    };
+    simular(16);
+    f.pedra.desenharTerreno(ctx);
+    simular(12);
+    f.pedra.desenharTerreno(ctx);
+    PedraCombate.rocha = desenharRocha;
+    ok(amostras.length === 2 && amostras.every((p) => p.x === previsto) &&
+      amostras[0].y < 0 && amostras[1].y > amostras[0].y, slot + " meteoro desenhado em queda vertical");
+    simular(55);
+    ok(op.hp === 82 && !f.pedra.meteoro && f.pedra.recargas.especial > 13, slot + " meteoro atinge uma vez");
+    [f, op] = preparar(slot, 315);
+    f.especial = 30;
+    const alvoInicial = op.x;
+    ativar(especial);
+    simular(30);
+    op.x += f.facing * 165;
+    ok(f.pedra.meteoro.x === alvoInicial, slot + " meteoro mantem coordenada");
+    simular(52);
+    ok(op.hp === 100, slot + " adversario escapa do meteoro");
+    [f, op] = preparar(slot, 315);
+    f.especial = 30;
+    tecla(TECLAS[op.slot].defende, true);
+    ativar(especial);
+    simular(77);
+    ok(op.hp === 98 && op.noChao, slot + " guarda bloqueia meteoro");
+
+    [f, op] = preparar(slot, 200);
+    ativar(provoca);
+    const ponto = op.x;
+    simular(35);
+    ok(op.hp === 92 && op.y < CHAO_Y && op.vy < 0 && Math.abs(op.x - ponto) < 0.01,
+      slot + " coluna aplica dano e impulso vertical");
+    const alturaInicial = op.y;
+    simular(13);
+    ok(op.y < alturaInicial, slot + " subida com gravidade");
+    simular(120);
+    ok(op.y === CHAO_Y && op.noChao && op.hp === 92 && !f.pedra.coluna, slot + " aterrissa sem dano extra");
+    [f, op] = preparar(slot, 200);
+    op.invencivel = 1;
+    ativar(provoca);
+    simular(46);
+    ok(op.hp === 100 && op.y === CHAO_Y, slot + " coluna respeita a invulnerabilidade");
+    jogo._iniciarRound();
+    ok(!f.pedra.muralha && !f.pedra.meteoro && !f.pedra.marcas.length && f.pedra.recargas.provoca === 0, slot + " reinicio");
+  }
+
+  const [a, b] = preparar("p1", 530);
+  tecla(TECLAS.p1.soco, true);
+  tecla(TECLAS.p2.soco, true);
+  simular(25);
+  ok(a.pedra.muralha && b.pedra.muralha && a.pedra.muralha.x < b.pedra.muralha.x, "Muralhas independentes");
+  a.pedra.desenharTerreno(ctx);
+  b.pedra.desenharTerreno(ctx);
+  a.desenhar(ctx, false);
+  b.desenhar(ctx, false);
+  jogo._encerrarRound("p1", false);
+  ok(!a.pedra.muralha && !b.pedra.muralha && !jogo.particulas.lista.some((p) => p.dono?.pedra), "Limpeza do fim");
+  const [ia, oponenteIa] = preparar("p2", 375);
+  ia.controle = new ControleIA("medio");
+  jogo.projeteis.push(new Projetil(oponenteIa, "fireball"));
+  simular(1);
+  ok(ia.golpeAtual === "muralha", "IA ergue muro contra projetil");
+  document.querySelector("#resultado").textContent = total + " verificacoes OK";
+}
+testar().catch((erro) => {
+  document.querySelector("#resultado").textContent = erro.stack;
+});
+</script>

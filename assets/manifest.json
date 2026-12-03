@@ -13,6 +13,15 @@
     "alessander": { "principal": "alessander.webp", "retrato": "alessander-retrato.webp" },
     "carter": { "principal": "carter.webp", "retrato": "carter-retrato.webp" },
     "greeg": { "principal": "greeg.webp", "retrato": "greeg-retrato.webp" },
+    "moox": { "principal": "moox.png", "retrato": "moox-retrato.png" },
+    "young-fu": { "principal": "young-fu.png", "retrato": "young-fu-retrato.png" },
+    "loraine": { "principal": "loraine.png", "retrato": "loraine-retrato.png" },
+    "roe": { "principal": "roe.png", "retrato": "roe-retrato.png" },
+    "tesoura": { "principal": "tesoura.png", "retrato": "tesoura-retrato.png" },
+    "papel": { "principal": "papel.png", "retrato": "papel-retrato.png" },
+    "pedra": { "principal": "pedra.png", "retrato": "pedra-retrato.png" },
+    "swan": { "principal": "swan.png", "retrato": "swan-retrato.png" },
+    "richard": { "principal": "richard.png", "retrato": "richard-retrato.png" },
     "morgana": { "principal": "morgana.webp", "retrato": "morgana-retrato.webp" }
   },
   "players": {
@@ -25,6 +34,15 @@
     "alessander": "data/players/alessander.json",
     "carter": "data/players/carter.json",
     "greeg": "data/players/greeg.json",
-    "morgana": "data/players/morgana.json"
+    "moox": "data/players/moox.json",
+    "young-fu": "data/players/young-fu.json",
+    "loraine": "data/players/loraine.json",
+    "roe": "data/players/roe.json",
+    "morgana": "data/players/morgana.json",
+    "richard": "data/players/richard.json",
+    "swan": "data/players/swan.json",
+    "pedra": "data/players/pedra.json",
+    "papel": "data/players/papel.json",
+    "tesoura": "data/players/tesoura.json"
   }
 }

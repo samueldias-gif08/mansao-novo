@@ -1,0 +1,2 @@
+websockets==15.0.1
+mini-racer==0.14.1

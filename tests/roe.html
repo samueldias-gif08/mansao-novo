@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<base href="/">
+<title>Teste de integração da Roe</title>
+<div id="palco">
+  <aside class="painel-combate--p1" hidden><dl></dl></aside>
+  <canvas width="960" height="540"></canvas>
+  <aside class="painel-combate--p2" hidden><dl></dl></aside>
+</div>
+<pre id="resultado">Executando…</pre>
+<script src="src/config.js"></script>
+<script src="src/constantes.js"></script>
+<script src="src/recursos.js"></script>
+<script src="src/animator.js"></script>
+<script src="src/controles.js"></script>
+<script src="src/particulas.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/projetil.js"></script>
+<script src="src/roe.js"></script>
+<script src="src/fighter.js"></script>
+<script src="src/selecao.js"></script>
+<script src="src/paineis-combate.js"></script>
+<script src="src/jogo.js"></script>
+<script>
+"use strict";
+async function testar() {
+  const passos = [];
+  function exigir(condicao, mensagem) {
+    if (!condicao) throw new Error(mensagem);
+  }
+  const recursos = new Recursos(await carregarManifest());
+  await recursos.precarregar();
+  exigir(recursos.artesSelecao.roe.principal && recursos.artesSelecao.roe.retrato, "Artes de seleção");
+  exigir(recursos.coelhoRoe.filter(Boolean).length === 9, "Nove sprites do coelho");
+  for (const [anim, { meta }] of Object.entries(recursos.dados.roe)) {
+    exigir(meta.frames === meta.framesReais, "Quadros faltando em " + anim);
+  }
+  const jogo = new Jogo(document.querySelector("canvas"), recursos, null);
+  const indice = PERSONAGENS.indexOf("roe");
+  jogo.modo = "2p";
+  jogo.escolha = { p1: indice, p2: indice };
+  jogo.paineisCombate = new PaineisCombate(document.querySelector("#palco"), jogo.entrada);
+
+  function preparar(slot, distancia = 76) {
+    jogo.entrada.limparPendentes();
+    jogo.entrada.pressionadas.clear();
+    jogo._criarLutadores();
+    jogo.projeteis.length = 0;
+    jogo.faseRound = "lutando";
+    jogo.p1.x = 700;
+    jogo.p2.x = 700 + distancia;
+    return [jogo[slot], jogo[slot === "p1" ? "p2" : "p1"]];
+  }
+  function tecla(slot, acao, pressionada = true) {
+    window.dispatchEvent(new KeyboardEvent(pressionada ? "keydown" : "keyup", { code: TECLAS[slot][acao] }));
+  }
+  function atualizar(quadros = 1, efeitos = true) {
+    for (let q = 0; q < quadros; q++) {
+      jogo.p1.atualizar(1 / 60, true);
+      jogo.p2.atualizar(1 / 60, true);
+      jogo._resolverColisaoCorpos();
+      jogo._resolverThrowTech();
+      jogo._resolverGolpes();
+      if (efeitos) jogo._atualizarProjeteis(1 / 60);
+      jogo.entrada.bordas.length = 0;
+    }
+  }
+  function apertar(slot, acao) {
+    tecla(slot, acao);
+    atualizar();
+    tecla(slot, acao, false);
+  }
+
+  for (const slot of ["p1", "p2"]) {
+    let [f, op] = preparar(slot, 300);
+    for (const [acao, lado] of [["esquerda", -1], ["direita", 1]]) {
+      const x = f.x;
+      tecla(slot, acao);
+      atualizar(22);
+      tecla(slot, acao, false);
+      exigir(f.estado === ESTADOS.WALK && (f.x - x) * lado > 0, slot + " movimento " + acao);
+    }
+    apertar(slot, "pula");
+    exigir(f.estado === ESTADOS.JUMP && f.y < CHAO_Y, slot + " pulo");
+    atualizar(90);
+    apertar(slot, "agacha");
+    exigir(f.estado === ESTADOS.CROUCH, slot + " agacha");
+    apertar(slot, "defende");
+    exigir(f.estado === ESTADOS.BLOCK && f.invencivel <= 0, slot + " guarda");
+
+    [f, op] = preparar(slot, 235);
+    const tras = slot === "p1" ? "esquerda" : "direita";
+    apertar(slot, tras);
+    atualizar(3);
+    apertar(slot, tras);
+    exigir(f.estado === ESTADOS.BACKDASH && f.invencivel <= 0, slot + " esquiva por toque duplo");
+    atualizar(30);
+    exigir(f.podeAgir(), slot + " recuperação da esquiva");
+
+    [f, op] = preparar(slot);
+    const golpes = [];
+    const receber = op.receberGolpe.bind(op);
+    op.receberGolpe = (info) => { golpes.push(info.dano); return receber(info); };
+    apertar(slot, "soco");
+    atualizar(48);
+    exigir(golpes.join() === "4,5,8", slot + " impactos do soco triplo " + golpes);
+    exigir(f.podeAgir(), slot + " recuperação do soco");
+    [f, op] = preparar(slot);
+    apertar(slot, "soco");
+    atualizar(23);
+    apertar(slot, "chute");
+    exigir(f.anim.anim === "kick_high", slot + " finalização alta do combo");
+    atualizar(46);
+    exigir(f.podeAgir(), slot + " recuperação da finalização alta");
+
+    [f, op] = preparar(slot);
+    const rival = op.slot;
+    tecla(rival, "defende");
+    apertar(slot, "soco");
+    atualizar(45);
+    exigir(op.hp >= op.vidaMax - 2, slot + " bloqueio do combo");
+
+    for (const [modificador, nome] of [
+      [null, "kick"], ["agacha", "kick_mid"],
+      [slot === "p1" ? "direita" : "esquerda", "kick_front"],
+      [slot === "p1" ? "esquerda" : "direita", "kick_side"],
+    ]) {
+      [f, op] = preparar(slot);
+      if (modificador) tecla(slot, modificador);
+      apertar(slot, "chute");
+      exigir(f.anim.anim === nome, slot + " sprite de " + nome);
+      atualizar(40);
+      exigir(f.podeAgir() && op.hp < op.vidaMax, slot + " dano e recuperação de " + nome);
+    }
+
+    [f, op] = preparar(slot);
+    apertar(slot, "agarra");
+    atualizar(10);
+    exigir(op.estado === ESTADOS.CAPTURED, slot + " captura");
+    atualizar(48);
+    exigir(!f.captura && op.estado !== ESTADOS.CAPTURED && op.hp < op.vidaMax, slot + " soltura");
+
+    [f, op] = preparar(slot, 230);
+    apertar(slot, "projetil");
+    atualizar(14, false);
+    exigir(jogo.projeteis.length === 1 && jogo.projeteis[0].forma === "nota-espectral", slot + " nota");
+    atualizar(55);
+    exigir(op.hp < op.vidaMax && jogo.projeteis.length === 0, slot + " colisão da nota");
+
+    [f, op] = preparar(slot, 240);
+    const raios = [];
+    const danosRaios = [];
+    const receberRaio = op.receberGolpe.bind(op);
+    op.receberGolpe = (info) => { danosRaios.push(info.dano); return receberRaio(info); };
+    const atualizarProjeteis = jogo._atualizarProjeteis.bind(jogo);
+    jogo._atualizarProjeteis = (dt) => {
+      for (const p of jogo.projeteis) if (!raios.includes(p)) raios.push(p);
+      atualizarProjeteis(dt);
+    };
+    apertar(slot, "provoca");
+    atualizar(65);
+    jogo._atualizarProjeteis = atualizarProjeteis;
+    exigir(raios.map((p) => p.tipo).join() === "roe_raio1,roe_raio2", slot + " exatamente dois raios");
+    exigir(raios.every((p) => p.acertou && p.facing === f.facing), slot + " acerto dos dois raios espelhados");
+    exigir(danosRaios.join() === "8,12" && f.recargaRaios > 0, slot + " dano único por raio e recarga");
+    exigir(raios.every((p) => p.propagacao < f.perfil.projetil.fireball.vel), slot + " nota mais veloz");
+    apertar(slot, "provoca");
+    exigir(f.estado !== ESTADOS.SPECIAL, slot + " bloqueio de recarga do solo");
+
+    [f, op] = preparar(slot, 240);
+    apertar(slot, "provoca");
+    atualizar(23);
+    f.receberGolpe({ dano: 1, knockback: 0, origemX: op.x });
+    atualizar(48);
+    exigir(f.roe.disparos === 1 && op.hp > op.vidaMax - 10, slot + " interrupção do segundo raio");
+
+    [f, op] = preparar(slot, 265);
+    apertar(slot, "especial");
+    atualizar(29);
+    const coelho = f.roe.coelho;
+    exigir(coelho?.vivo && coelho.dono === f && coelho.alvo === op, slot + " coelho tem dono e alvo");
+    atualizar(80);
+    exigir(f.podeAgir() && !coelho.vivo && op.hp === op.vidaMax - 8 && f.hp === f.vidaMax, slot + " coelho acerta uma vez");
+    apertar(slot, "especial");
+    exigir(f.roe.coelho === coelho && f.roe.recargaCoelho > 0, slot + " recarga do coelho");
+    passos.push(slot.toUpperCase() + " controles, defesa, combo, quatro chutes, agarrão, nota, coelho e solo");
+  }
+
+  {
+    const [f, op] = preparar("p1", 220);
+    const ia = new ControleIA("normal");
+    const aleatorio = Math.random;
+    try {
+      Math.random = () => 0;
+      ia._decidir(f, op, 220, 1);
+      exigir(ia.fila.includes("provoca"), "IA usa solo");
+      ia.fila.length = 0;
+      f.recargaRaios = 3;
+      ia._decidir(f, op, 220, 1);
+      exigir(ia.fila.includes("especial"), "IA usa coelho");
+    } finally {
+      Math.random = aleatorio;
+    }
+  }
+
+  const [f, op] = preparar("p1", 430);
+  apertar("p1", "especial");
+  apertar("p2", "especial");
+  atualizar(39, false);
+  exigir(f.roe.coelho !== op.roe.coelho && jogo.projeteis.length === 2, "Instâncias independentes");
+  const coelho = f.roe.coelho;
+  coelho.atualizar(0.2);
+  const ida = coelho.direcao;
+  op.x = coelho.x - 130;
+  for (let i = 0; i < 32; i++) coelho.atualizar(1 / 60);
+  exigir(coelho.direcao === -ida, "Curva e mudança de direção");
+  op.x = coelho.x - 85;
+  op.y = CHAO_Y - 90;
+  coelho.atualizar(1 / 60);
+  exigir(coelho.y < CHAO_Y && coelho.vy < 0, "Salta atrás do alvo no ar");
+  for (let i = 0; i < 405; i++) coelho.atualizar(1 / 60);
+  exigir(!coelho.vivo && coelho.x >= 22 && coelho.x <= MUNDO_L - 22, "Expiração e limites");
+  jogo.paineisCombate.atualizar(true, f, op);
+  for (const slot of ["p1", "p2"]) {
+    const painel = document.querySelector(".painel-combate--" + slot).textContent;
+    exigir(painel.includes("Soco triplo") && painel.includes("Coelho fantasma") &&
+      painel.includes("Dois raios da guitarra") && painel.includes("Pronto"), slot + " comandos e recargas");
+  }
+
+  // Exercita o Canvas com poses espelhadas, partículas e efeitos em paralelo.
+  const ctx = jogo.canvas.getContext("2d");
+  const animacoes = Object.keys(recursos.dados.roe);
+  for (let quadro = 0; quadro < 120; quadro++) {
+    if (quadro < animacoes.length) {
+      f.anim.tocar(animacoes[quadro], true);
+      op.anim.tocar(animacoes[quadro], true);
+    }
+    f.anim.atualizar(1 / 60);
+    op.anim.atualizar(1 / 60);
+    ctx.clearRect(0, 0, LARGURA, ALTURA);
+    ctx.save();
+    ctx.translate(-500, 0);
+    f.desenhar(ctx, false);
+    op.desenhar(ctx, false);
+    for (const p of jogo.projeteis) p.desenhar(ctx);
+    ctx.restore();
+  }
+  exigir(ctx.getImageData(300, 300, 1, 1).data.length === 4, "Leitura do Canvas");
+  jogo._encerrarRound("p1", false);
+  exigir(!jogo.projeteis.length && !f.roe.coelho && !op.roe.coelho, "Limpeza no fim do round");
+  jogo._iniciarRound();
+  exigir(!f.roe.recargaCoelho && !op.roe.recargaCoelho && !f.recargaRaios, "Recargas zeradas no reinício");
+  return "OK " + passos.join(" | ") + " | sprites, seleção, painéis, IA do coelho e limpeza | 120 quadros Canvas executados";
+}
+testar().then(
+  (resultado) => { document.querySelector("#resultado").textContent = resultado; },
+  (erro) => { document.querySelector("#resultado").textContent = "FALHA " + erro.stack; },
+);
+</script>
+</html>

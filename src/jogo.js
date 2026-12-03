@@ -23,10 +23,6 @@ class Jogo {
     this.tela = TELAS.APRESENTA;
     this.apresenta = { t: 0, fase: "fadein" }; // intro do estúdio
     this.start = this._estadoStartInicial(); // estado da tela-título (intro/attract)
-    this.historia = null;
-    const moldura = canvas.parentElement;
-    this.acoesTitulo = moldura?.querySelector("#acoes-titulo");
-    this.pularHistoria = moldura?.querySelector("#pular-historia");
     this.modoRevealT0 = 0; // marco temporal do staggered reveal do menu MODO
     this.projeteis = [];
 
@@ -77,27 +73,33 @@ class Jogo {
     // Fonte de verdade: CONFIG.video.crt — só alternável no menu de Configurações.
     this.crt = CONFIG.video.crt;
 
-    const assistir = this.acoesTitulo?.querySelector("#assistir-historia");
-    assistir?.addEventListener("click", () => this._sairDoTitulo(TELAS.START));
-    this.pularHistoria?.addEventListener("click", () => this._encerrarHistoria());
-    for (const botao of [assistir, this.pularHistoria]) {
-      botao?.addEventListener("keydown", (e) => {
-        if (e.code === "Enter" || e.code === "Space") e.stopPropagation();
-      });
-    }
-
     canvas.addEventListener("click", (e) => {
       if (e.button !== 0) return;
+      if (this.tela === TELAS.MODO && this._indiceMenuCanvas(e) === 3) {
+        this.menuIndex = 3;
+        this._abrirOnline();
+        return;
+      }
       if (this.tela === TELAS.SELECT) this._clicarSelect(e);
       if (this.tela === TELAS.MAPA) this._clicarMapa(e);
     });
     canvas.addEventListener("pointermove", (e) => {
+      if (this.tela === TELAS.MODO && e.pointerType === "mouse") {
+        const indice = this._indiceMenuCanvas(e);
+        this.canvas.style.cursor = indice === 3 ? "pointer" : "";
+        if (indice === 3 && this.menuIndex !== 3) {
+          this.menuIndex = 3;
+          this.somUI.tocar("navegar");
+        }
+        return;
+      }
       if (this.tela !== TELAS.SELECT || e.pointerType !== "mouse") return;
       const S = this.select;
       const indice = this._indiceCelulaClicada(e, SELECT_CELULAS, (i) => this._retCelulaSelect(i));
       this.canvas.style.cursor = indice < 0 || S.saindo > 0 ? "" : "pointer";
-      const slot = this.confirmado.p1 ? "p2" : "p1";
+      const slot = this.online?.ativo ? this.online.slot : this.confirmado.p1 ? "p2" : "p1";
       if (indice >= 0 && !this.confirmado[slot] && S.saindo === 0 && this._alterarCursorSelect(slot, indice)) {
+        if (this.online?.ativo) this.online.escolher(false, indice);
         S.timer = TEMPO_SELECT;
         this.somUI.tocar("personagem");
       }
@@ -106,7 +108,7 @@ class Jogo {
     window.addEventListener("keydown", (e) => {
       if (e.code === "F1") {
         e.preventDefault();
-        this.debug = !this.debug;
+        if (!this.online?.ativo) this.debug = !this.debug;
       }
     });
   }
@@ -173,6 +175,15 @@ class Jogo {
     this.p2.comboResetTimer = 0;
     for (const lutador of [this.p1, this.p2]) {
       lutador.captura = null;
+      lutador.roe?.reiniciar();
+      lutador.richard?.reiniciar();
+      lutador.swan?.limpar();
+      lutador.pedra?.limpar();
+      lutador.papel?.limpar();
+      lutador.tesoura?.limpar();
+      lutador.prisaoPapel = null;
+      lutador.combateNevoa?.reiniciar();
+      if (lutador.loraine) lutador.loraine.recargaLuz = 0;
       lutador.nivelVoo = 0;
       lutador.velVoo = 0;
       lutador.noChao = !lutador.perfil.vooPermanente;
@@ -264,10 +275,10 @@ class Jogo {
       anterior = agora;
       const dt = Math.min(0.05, dtReal);
 
-      this._atualizar(this.tela === TELAS.HISTORIA ? Math.min(0.25, dtReal) : dt);
+      if (!this.online?.atualizar(dt, agora)) this._atualizar(dt);
       this._ajustarCanvasSelecao(dtReal);
       this.paineisCombate?.atualizar(
-        CONFIG.video.instrucoesCombate && this.tela === TELAS.LUTA,
+        CONFIG.video.instrucoesCombate && this.tela === TELAS.LUTA, this.p1, this.p2,
       );
       this._desenhar();
       this._desenharFlashGlobal(dt); // clarão de transição sobre QUALQUER tela
@@ -295,14 +306,6 @@ class Jogo {
     // --- Telas de menu ---
     if (this.tela === TELAS.START) {
       this._atualizarStart(dt);
-      this.entrada.limparPendentes();
-      return;
-    }
-    if (this.tela === TELAS.HISTORIA) {
-      const gp = this.gamepad.ler();
-      if (this.entrada.borda("Enter") || this.entrada.borda("Escape") ||
-          gp.confirm || gp.back) this._encerrarHistoria();
-      else if (!this.historia.atualizar(dt)) this._encerrarHistoria(TELAS.MODO);
       this.entrada.limparPendentes();
       return;
     }
@@ -421,16 +424,42 @@ class Jogo {
       if (this.tempoRestante <= 0) {
         this.tempoRestante = 0;
         this._encerrarRound(this._vencedorPorVida(), false);
+        if (this.p1.roe || this.p2.roe || this.p1.loraine || this.p2.loraine || this.p1.combateNevoa || this.p2.combateNevoa || this.p1.richard || this.p2.richard || this.p1.swan || this.p2.swan || this.p1.pedra || this.p2.pedra || this.p1.papel || this.p2.papel || this.p1.tesoura || this.p2.tesoura) return;
       }
 
+      this.p1.swan?.atualizarTempos(dt);
+      this.p2.swan?.atualizarTempos(dt);
+      const muralhas = this._muralhasPedra();
+      const xP1 = this.p1.x;
+      const xP2 = this.p2.x;
       this.p1.atualizar(dt, true);
       this.p2.atualizar(dt, true);
+      this.p1.combateNevoa?.atualizarCombate(dt);
+      this.p2.combateNevoa?.atualizarCombate(dt);
+      if (this.p1.prisaoPapel) this.p1.x = this.p1.prisaoPapel.x;
+      if (this.p2.prisaoPapel) this.p2.x = this.p2.prisaoPapel.x;
+      if (muralhas.length) {
+        this._limitarPelasMuralhas(this.p1, xP1, muralhas);
+        this._limitarPelasMuralhas(this.p2, xP2, muralhas);
+      }
       this._resolverColisaoCorpos();
+      if (muralhas.length) {
+        this._limitarPelasMuralhas(this.p1, xP1, muralhas);
+        this._limitarPelasMuralhas(this.p2, xP2, muralhas);
+      }
       // Throw tech ANTES de resolver golpes: se ambos estão agarrando, o agarrão
       // é cancelado antes que qualquer um aplique dano/arremesso.
       this._resolverThrowTech();
       this._resolverGolpes();
+      this.p1.pedra?.atualizar(dt);
+      this.p2.pedra?.atualizar(dt);
+      this.p1.papel?.atualizar(dt);
+      this.p2.papel?.atualizar(dt);
+      this.p1.swan?.atualizarEscudo(dt);
+      this.p2.swan?.atualizarEscudo(dt);
       this._atualizarProjeteis(dt);
+      this.p1.richard?.atualizar(dt);
+      this.p2.richard?.atualizar(dt);
       this.particulas.atualizar(dt);
       if (this.textoTech && this.textoTech.t > 0) this.textoTech.t -= dt;
 
@@ -630,16 +659,11 @@ class Jogo {
     }
 
     if (S.fase === "titulo") {
-      if (this.entrada.borda("KeyH")) {
-        this._sairDoTitulo(TELAS.START);
-        return;
-      }
       if (tecla) {
         this._sairDoTitulo();
         return;
       }
-      if (this.acoesTitulo?.contains(document.activeElement)) S.ocioso = 0;
-      else S.ocioso += dt;
+      S.ocioso += dt;
       if (S.ocioso >= T.ociosoAttract) {
         S.fase = "attract";
         S.t = 0;
@@ -664,8 +688,8 @@ class Jogo {
 
     if (S.fase === "saindo") {
       if (S.t >= T.saida) {
-        this.historia = new Historia(this, S.destinoHistoria);
-        this.tela = TELAS.HISTORIA;
+        this._flash("9,7,17", 2.5);
+        this._entrarModo();
       }
       return;
     }
@@ -673,33 +697,18 @@ class Jogo {
 
   // Dispara a saída do título para o menu: garante áudio (1º gesto), toca o
   // som de confirmação e a música do menu, e entra na transição "saindo".
-  _sairDoTitulo(destino = TELAS.MODO) {
+  _sairDoTitulo() {
     if (this.tela !== TELAS.START || this.start.fase !== "titulo") return;
     this.audio.garantir();
     this.somUI.tocar("confirmar");
     this.musica.tocar("menu");
     this.start.fase = "saindo";
     this.start.t = 0;
-    this.start.destinoHistoria = destino;
-  }
-
-  _encerrarHistoria(destino = this.historia?.destino) {
-    if (!this.historia) return;
-    this.historia.encerrar();
-    this.historia = null;
-    this._flash("9,7,17", 2.5);
-    if (destino === TELAS.START) {
-      this.start = this._estadoStartInicial();
-      this.start.fase = "titulo";
-      this.tela = TELAS.START;
-    } else {
-      this._entrarModo();
-    }
   }
 
   // --- Tela MODO: 1 Jogador / 2 Jogadores / Configurações ---
   _atualizarModo() {
-    const total = 3;
+    const total = OPCOES_MENU.length;
     const anteriorIndex = this.menuIndex;
     if (this.entrada.borda("KeyW") || this.entrada.borda("ArrowUp"))
       this.menuIndex = (this.menuIndex + total - 1) % total;
@@ -729,6 +738,8 @@ class Jogo {
         // 2 Jogadores → direto para seleção de personagem.
         this.modo = "2p";
         this._iniciarSelect();
+      } else if (this.menuIndex === 3) {
+        this._abrirOnline(false);
       } else {
         // Configurações.
         this.telaAnteriorConfig = TELAS.MODO;
@@ -736,6 +747,20 @@ class Jogo {
         this.tela = TELAS.CONFIG;
       }
     }
+  }
+
+  _indiceMenuCanvas(evento) {
+    const area = this.canvas.getBoundingClientRect();
+    const x = (evento.clientX - area.left) * LARGURA / area.width;
+    const y = (evento.clientY - area.top) * ALTURA / area.height;
+    return x >= 22 && x <= 350 && y >= 242 && y <= 485 ? Math.floor((y - 242) / 63) : -1;
+  }
+
+  _abrirOnline(som = true) {
+    if (som) this.somUI.tocar("confirmar");
+    this.menuCorteT0 = performance.now();
+    this.canvas.style.cursor = "";
+    (this.online ??= new ModoOnline(this)).abrir();
   }
 
   // --- Tela DIFICULDADE: fácil / médio / difícil (só para 1 Jogador) ---
@@ -864,6 +889,11 @@ class Jogo {
   _clicarSelect(evento) {
     const S = this.select;
     if (S.saindo > 0) return;
+    if (this.online?.ativo) {
+      const i = this._indiceCelulaClicada(evento, SELECT_CELULAS, (indice) => this._retCelulaSelect(indice));
+      if (i >= 0) this.online.escolher(false, i);
+      return;
+    }
 
     const slot = this.confirmado.p1 ? "p2" : "p1";
     if (this.confirmado[slot]) return;
@@ -895,6 +925,7 @@ class Jogo {
       p.y += p.vy * dt;
     }
     S.particulas = S.particulas.filter((p) => p.vida > 0);
+    if (this.online?.ativo) return this.online.selecionar();
 
     // ESC/B: cancela a(s) confirmação(ões) ou volta para a tela MODO.
     if (this.entrada.voltar || gp.back) {
@@ -1123,6 +1154,7 @@ class Jogo {
       }
       if (alterou) {
         item.aplicar?.(item.get(), this);
+        if (typeof ModoOnline !== "undefined") ModoOnline.salvarPreferencias();
         this.somUI.tocar("navegar");
       }
     } else if (item.tipo === "toggle") {
@@ -1135,6 +1167,7 @@ class Jogo {
       ) {
         item.set(!item.get());
         item.aplicar?.(item.get(), this);
+        if (typeof ModoOnline !== "undefined") ModoOnline.salvarPreferencias();
         this.somUI.tocar("navegar");
       }
     }
@@ -1213,8 +1246,91 @@ class Jogo {
     }
   }
 
+  _limparEfeitosRoe() {
+    if (!this.p1?.roe && !this.p2?.roe) return;
+    this.p1?.roe?.limparInvocacao();
+    this.p2?.roe?.limparInvocacao();
+    this.projeteis = this.projeteis.filter((p) => !p.dono.roe);
+  }
+
+  _limparEfeitosNevoa() {
+    if (!this.p1?.combateNevoa && !this.p2?.combateNevoa) return;
+    for (const lutador of [this.p1, this.p2]) {
+      if (lutador.combateNevoa) {
+        lutador.combateNevoa.limpar();
+        lutador.captura = null;
+        this.particulas.limpar(lutador);
+      }
+    }
+    this.projeteis = this.projeteis.filter((p) => !p.dono.combateNevoa);
+  }
+
+  _limparEfeitosRichard() {
+    if (!this.p1?.richard && !this.p2?.richard) return;
+    for (const lutador of [this.p1, this.p2]) {
+      if (lutador.richard) {
+        lutador.richard.limpar();
+        lutador.captura = null;
+        this.particulas.limpar(lutador);
+      }
+    }
+    this.projeteis = this.projeteis.filter((p) => !p.dono.richard);
+  }
+
+  _limparEfeitosSwan() {
+    if (!this.p1?.swan && !this.p2?.swan) return;
+    for (const f of [this.p1, this.p2]) {
+      if (!f.swan) continue;
+      f.swan.limpar();
+      f.captura = null;
+      this.particulas.limpar(f);
+    }
+    this.projeteis = this.projeteis.filter((p) => !p.dono.swan);
+  }
+
+  _limparEfeitosPedra() {
+    if (!this.p1?.pedra && !this.p2?.pedra) return;
+    for (const f of [this.p1, this.p2]) {
+      if (!f.pedra) continue;
+      f.pedra.limpar();
+      f.captura = null;
+      this.particulas.limpar(f);
+    }
+    this.projeteis = this.projeteis.filter((p) => !p.dono.pedra);
+  }
+
+  _limparEfeitosPapel() {
+    if (!this.p1?.papel && !this.p2?.papel) return;
+    for (const f of [this.p1, this.p2]) {
+      f.prisaoPapel = null;
+      if (!f.papel) continue;
+      f.papel.limpar();
+      f.captura = null;
+      this.particulas.limpar(f);
+    }
+    this.projeteis = this.projeteis.filter((p) => !p.dono.papel);
+  }
+
+  _limparEfeitosTesoura() {
+    if (!this.p1?.tesoura && !this.p2?.tesoura) return;
+    for (const f of [this.p1, this.p2]) {
+      if (!f.tesoura) continue;
+      f.tesoura.limpar();
+      f.captura = null;
+      this.particulas.limpar(f);
+    }
+    this.projeteis = this.projeteis.filter((p) => !p.dono.tesoura);
+  }
+
   // Encerra a partida e retorna ao menu principal.
   _sairParaMenu() {
+    this._limparEfeitosRoe();
+    this._limparEfeitosNevoa();
+    this._limparEfeitosRichard();
+    this._limparEfeitosSwan();
+    this._limparEfeitosPedra();
+    this._limparEfeitosPapel();
+    this._limparEfeitosTesoura();
     this.somUI.tocar("confirmar");
     this.pausado = false;
     this.pauseModo = "menu";
@@ -1251,6 +1367,44 @@ class Jogo {
     this.cameraX += (alvo - this.cameraX) * Math.min(1, dt * 8);
   }
 
+  _muralhasPedra() {
+    if (!this.p1?.pedra && !this.p2?.pedra) return [];
+    return [this.p1.pedra, this.p2.pedra].filter((pedra) => pedra?.muralha);
+  }
+
+  _limitarPelasMuralhas(f, xAnterior, muralhas = this._muralhasPedra()) {
+    for (const parede of muralhas) {
+      const caixa = parede.caixaBarreira();
+      if (!caixa) continue;
+      const corpo = f.hurtbox();
+      if (f.y <= caixa.y || corpo.y >= CHAO_Y) continue;
+      const centro = caixa.x + caixa.w / 2;
+      const lado = Math.sign(xAnterior - centro) || -f.facing;
+      const limite = centro + lado * (caixa.w + corpo.w) / 2;
+      if ((f.x - limite) * lado < 0) {
+        f.x = limite;
+        if (f.vx * lado < 0) f.vx = 0;
+      }
+    }
+  }
+
+  _barreiraNoAtaque(hit, origem, direcao, alvo, alvoBox, muralhas = this._muralhasPedra()) {
+    const barreiras = alvo.papel?.escudo ? [...muralhas, alvo.papel] : muralhas;
+    const distancia = (b) => direcao > 0 ? b.x - origem : origem - b.x - b.w;
+    let menor = alvoBox && colideAABB(hit, alvoBox) ? Math.max(0, distancia(alvoBox)) : Infinity;
+    let obstaculo = null;
+    for (const parede of barreiras) {
+      const caixa = parede.caixaBarreira(origem, direcao);
+      if (!caixa || !colideAABB(hit, caixa)) continue;
+      const d = Math.max(0, distancia(caixa));
+      if (d <= menor) {
+        menor = d;
+        obstaculo = parede;
+      }
+    }
+    return obstaculo;
+  }
+
   _resolverColisaoCorpos() {
     if (this.p1.patrulha || this.p2.patrulha) return;
     const golpeP1 = this.p1.captura?.golpe;
@@ -1273,14 +1427,11 @@ class Jogo {
     // ─────────────────────────────────────────────────────────────────────────
 
     const sobreposicao = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
-    const metade = sobreposicao / 2;
-    if (this.p1.x < this.p2.x) {
-      this.p1.x -= metade;
-      this.p2.x += metade;
-    } else {
-      this.p1.x += metade;
-      this.p2.x -= metade;
-    }
+    const lado = this.p1.x < this.p2.x ? -1 : 1;
+    const pesoP1 = this.p1.prisaoPapel ? 0 : this.p2.prisaoPapel ? 1 : 0.5;
+    const pesoP2 = this.p2.prisaoPapel ? 0 : this.p1.prisaoPapel ? 1 : 0.5;
+    this.p1.x += sobreposicao * lado * pesoP1;
+    this.p2.x -= sobreposicao * lado * pesoP2;
     this.p1.limitarVooNaArena();
     this.p2.limitarVooNaArena();
   }
@@ -1341,8 +1492,8 @@ class Jogo {
       this.particulas.faiscas(x, CHAO_Y - 8, 12, "#fbc1ee", 170);
       this._tremor(4);
       const coluna = { x: x - raio, y: 0, w: raio * 2, h: CHAO_Y };
-      if (!alvo.estaVivo() || !colideAABB(coluna, alvo.hurtbox())) continue;
-      const res = alvo.receberGolpe({ dano, knockback, origemX: atacante.x });
+      if (!alvo.estaVivo() || !alvo.hurtboxAtingida(coluna)) continue;
+      const res = alvo.receberGolpe({ atacante, dano, knockback, origemX: atacante.x });
       this._feedbackAcerto(atacante, alvo, res, res.dano ?? dano, x, alvo.y - 68, false);
     }
   }
@@ -1359,6 +1510,9 @@ class Jogo {
         if (projeta) {
           this._posicionarProjecao(atacante, alvo, distancia, lado, 1, golpe.suplex);
           this.particulas.poeira(alvo.x, CHAO_Y, 14);
+          if (atacante.combateNevoa) {
+            this.particulas.faiscas(alvo.x, CHAO_Y - 12, 12, atacante.combateNevoa.corImpacto, 82, atacante);
+          }
           this._tremor(CONFIG.gameFeel.shakeProjetil);
         }
         const impacto = projeta ? { x: alvo.x - 10, y: alvo.y - 28, w: 20, h: 28 } : hit;
@@ -1380,8 +1534,16 @@ class Jogo {
     // corresponde à sua altura. Um golpe "baixo" precisa alcançar o quadrante
     // inferior (pernas/pés); um "alto" passa por cima de quem está agachado.
     const tipoAltura = (g && g.tipo_altura) || "medio";
-    const alvoBox = alvo.hurtboxPara(tipoAltura);
-    if (colideAABB(hit, alvoBox)) {
+    const alvoBox = alvo.hurtboxAtingida(hit, tipoAltura, atacante.x);
+    const muro = this._barreiraNoAtaque(hit, atacante.x, atacante.facing, alvo, alvoBox);
+    if (muro) {
+      atacante.ultimoImpacto = g;
+      const dano = g.percentual ? alvo.vidaMax * g.percentual : g.dano;
+      muro.atingirBarreira(g.captura ? 0 : dano, hit.y + hit.h / 2);
+      atacante.tesoura?.impacto(g);
+      return;
+    }
+    if (alvoBox) {
       if (g.captura && alvo.invencivel <= 0 && alvo.estado !== ESTADOS.CAPTURED &&
         alvo.estado !== ESTADOS.SHELL_GUARD) {
         atacante.captura = {
@@ -1403,22 +1565,27 @@ class Jogo {
   _posicionarProjecao(atacante, alvo, distancia, lado, progresso, suplex) {
     const voo = alvo.perfil.vooPermanente;
     const salto = suplex ? 108 * Math.sin(Math.PI * progresso)
-      : 26 * Math.sin(Math.PI * Math.min(1, progresso / 0.64));
+      : atacante.pedra ? 72 * Math.sin(Math.PI * Math.min(1, progresso / 0.85))
+        : 26 * Math.sin(Math.PI * Math.min(1, progresso / 0.64));
     const deslocamento = suplex ? distancia * Math.cos(Math.PI * progresso)
       : distancia + 14 * Math.min(1, progresso / 0.64);
     const centroX = atacante.x + lado * deslocamento;
-    alvo.x = Math.max(40, Math.min(MUNDO_L - 40, centroX));
+    const xAnterior = alvo.x;
+    alvo.x = alvo.prisaoPapel?.x ?? Math.max(40, Math.min(MUNDO_L - 40, centroX));
     alvo.y = CHAO_Y - (voo ? Math.min(voo.maxima, Math.max(voo.altura, salto)) : salto);
     alvo.vx = 0;
     alvo.vy = 0;
     alvo.anguloCaptura = lado * (suplex ? progresso * Math.PI * 2
       : Math.min(1, progresso / 0.64) * Math.PI * 0.49);
     alvo.noChao = !voo && progresso === 1;
+    this._limitarPelasMuralhas(alvo, xAnterior);
   }
 
   _aplicarGolpe(atacante, alvo, g, hit, tipoAltura) {
+    const danoBase = g.percentual ? alvo.vidaMax * g.percentual : g.dano;
     const res = alvo.receberGolpe({
-      dano: g.dano,
+      atacante,
+      dano: danoBase,
       knockback: g.knockback,
       empurraoFixo: g.empurraoFixo,
       derruba: g.derruba,
@@ -1427,6 +1594,7 @@ class Jogo {
       tipoAltura, // usado pela validação de DEFESA_ALTA vs DEFESA_BAIXA
     });
     atacante.ultimoImpacto = g;
+    if (!res.ignorado) atacante.tesoura?.impacto(g);
 
     // Abre a janela de cancelamento se o golpe for cancelável (combo).
     if (g.cancelavel)
@@ -1438,6 +1606,12 @@ class Jogo {
     if (g.corImpacto && !res.ignorado && !res.bloqueado) {
       this.particulas.faiscas(px, py, 11, g.corImpacto, 180);
     }
+    if (atacante.papel && !res.ignorado && !res.bloqueado)
+      atacante.papel.estilhacar(px, py, g.captura ? 10 : 5);
+    if (atacante.pedra && !res.ignorado && !res.bloqueado) {
+      if (g.captura) atacante.pedra.impacto(alvo.x, 53, 0.58);
+      else this.audio.pedra("pedra");
+    }
     if (g.trindade != null && !res.ignorado && !res.bloqueado) this.audio.impactoTrindade(g.trindade);
     if (g.esmeralda && !res.ignorado && !res.bloqueado) {
       this.particulas.folhas(px, py, g.derruba ? 28 : 7, g.derruba ? 360 : 150);
@@ -1448,7 +1622,7 @@ class Jogo {
       atacante,
       alvo,
       res,
-      res.dano ?? g.dano,
+      res.dano ?? danoBase,
       px,
       py,
       false,
@@ -1456,21 +1630,71 @@ class Jogo {
   }
 
   _atualizarProjeteis(dt) {
+    const muralhas = this._muralhasPedra();
     for (const p of this.projeteis) {
-      p.atualizar(dt);
       const alvo = p.dono === this.p1 ? this.p2 : this.p1;
-      if (p.vivo && !p.acertou && alvo.estaVivo() && colideAABB(p.caixa(), alvo.hurtbox())) {
+      const anterior = (muralhas.length || alvo.papel?.escudo) && p.caixa();
+      const origem = p.t === 0 ? p.dono.x : p.x;
+      p.atualizar(dt);
+      const transferencia = p.tipo === "transferencia";
+      if ((transferencia || p.tipo === "raio_swan") && (!p.dono.estaVivo() || this.faseRound !== "lutando")) p.vivo = false;
+      if (!p.vivo || p.acertou) continue;
+      const atual = p.caixa();
+      const alvoBox = alvo.hurtboxAtingida(atual, undefined, origem);
+      if (anterior) {
+        const x = Math.min(atual.x, anterior.x, origem ?? atual.x);
+        const y = Math.min(atual.y, anterior.y);
+        const trajeto = { x, y, w: Math.max(atual.x + atual.w, anterior.x + anterior.w, origem ?? atual.x) - x,
+          h: Math.max(atual.y + atual.h, anterior.y + anterior.h) - y };
+        const parede = this._barreiraNoAtaque(trajeto, origem ?? atual.x,
+          Math.sign(p.vx) || p.facing || 1, alvo, alvo.hurtboxAtingida(trajeto, undefined, origem), muralhas);
+        if (parede) {
+          parede.atingirBarreira(transferencia ? alvo.vidaMax / 10 : p.dano, p.y ?? atual.y);
+          if (p.dono.papel) p.dono.papel.estilhacar(p.x, p.y, 7);
+          p.vivo = false;
+          continue;
+        }
+      }
+      if (alvo.estaVivo() && alvoBox) {
         const res = alvo.receberGolpe({
-          dano: p.dano,
-          knockback: 180,
+          atacante: p.dono,
+          anulacaoSwan: p.tipo === "raio_swan",
+          seloPapel: p.tipo === "selo_papel",
+          dano: transferencia ? alvo.vidaMax / 10 : p.dano,
+          transferencia,
+          knockback: p.knockback ?? 180,
           derruba: p.tipo === "super",
-          origemX: p.x,
+          origemX: p.origemImpacto ?? p.x,
         });
         p.acertou = true;
-        if (p.forma !== "laser") p.vivo = false;
+        if (p.impactar) p.impactar();
+        else if (p.forma !== "laser") p.vivo = false;
+        if (p.forma === "espirito-carmesim" && !res.ignorado) {
+          this.particulas.faiscas(p.x, p.y, 10, "#fbb782", 94, p.dono);
+          this.particulas.rastro(p.x, p.y, "#fff1df", p.dono);
+        }
         if (p.forma === "meia-lua" && !res.ignorado)
           this.particulas.folhas(p.x, p.y, 12, 180);
-        this._feedbackAcerto(p.dono, alvo, res, p.dano, p.x, p.y, true);
+        if (res.aplicouPrisao) {
+          p.dono.papel.prender(alvo);
+          continue;
+        }
+        if (p.dono.papel && !res.ignorado) p.dono.papel.estilhacar(p.x, p.y, 7);
+        if (p.tipo === "selo_papel" && !res.bloqueado) continue;
+        if (res.aplicouAnulacao) {
+          p.dono.swan.anulacao = SWAN.anulacao;
+          this.audio.swan("selo");
+          this.particulas.faiscas(p.x, p.y, 16, "#edf1ff", 160, p.dono);
+          continue;
+        }
+        if (transferencia && !res.ignorado && !res.bloqueado) p.dono.richard.transferir(alvo, res.dano);
+        if (p.forma === "fragmento-rochoso" && !res.ignorado) {
+          this.audio.pedra("pedra");
+          this.particulas.faiscas(p.x, p.y, 12, "#a8aebb", 155, p.dono);
+        }
+        if (p.forma === "pulso-vital" && !res.ignorado)
+          this.particulas.faiscas(p.x, p.y, 9, "#a6eaff", 125, p.dono);
+        this._feedbackAcerto(p.dono, alvo, res, transferencia ? res.dano ?? 0 : p.dano, p.x, p.y, true);
       }
     }
     this.projeteis = this.projeteis.filter((p) => p.vivo);
@@ -1551,15 +1775,28 @@ class Jogo {
     this.timerFase = 0;
     this.vencedorRound = vencedor;
     this.terminouPorKO = porKO;
+    this._limparEfeitosRoe();
+    this._limparEfeitosNevoa();
+    this._limparEfeitosRichard();
+    this._limparEfeitosSwan();
+    this._limparEfeitosPedra();
+    this._limparEfeitosPapel();
+    this._limparEfeitosTesoura();
+    if (this.p1.loraine || this.p2.loraine) {
+      this.projeteis = this.projeteis.filter((p) => !p.dono.loraine);
+    }
+    for (const lutador of [this.p1, this.p2]) {
+      if (lutador.roe || lutador.loraine) lutador.captura = null;
+    }
 
     if (vencedor === "p1") {
       this.roundsP1++;
       this.p1.irPara(ESTADOS.VICTORY, true);
-      if (this.p2.estaVivo()) this.p2.irPara(this.recursos.tem(this.p2.personagem, "defeat") ? ESTADOS.DEFEAT : ESTADOS.IDLE, true);
+      if (this.p2.estaVivo() || this.p2.roe || this.p2.loraine || this.p2.combateNevoa || this.p2.richard || this.p2.swan || this.p2.pedra || this.p2.papel || this.p2.tesoura) this.p2.irPara(this.recursos.tem(this.p2.personagem, "defeat") ? ESTADOS.DEFEAT : ESTADOS.IDLE, true);
     } else if (vencedor === "p2") {
       this.roundsP2++;
       this.p2.irPara(ESTADOS.VICTORY, true);
-      if (this.p1.estaVivo()) this.p1.irPara(this.recursos.tem(this.p1.personagem, "defeat") ? ESTADOS.DEFEAT : ESTADOS.IDLE, true);
+      if (this.p1.estaVivo() || this.p1.roe || this.p1.loraine || this.p1.combateNevoa || this.p1.richard || this.p1.swan || this.p1.pedra || this.p1.papel || this.p1.tesoura) this.p1.irPara(this.recursos.tem(this.p1.personagem, "defeat") ? ESTADOS.DEFEAT : ESTADOS.IDLE, true);
     }
 
     if (this.roundsP1 >= ROUNDS_PARA_VENCER) this.vencedorPartida = "p1";
@@ -1570,9 +1807,8 @@ class Jogo {
   _desenhar() {
     const ctx = this.ctx;
     this._sincronizarCapaMenu();
-    if (this.acoesTitulo) this.acoesTitulo.hidden = this.tela !== TELAS.START || this.start.fase !== "titulo";
-    if (this.pularHistoria) this.pularHistoria.hidden = this.tela !== TELAS.HISTORIA;
     ctx.clearRect(0, 0, LARGURA, ALTURA);
+    if (this.tela === TELAS.ONLINE) return;
 
     // Intro do estúdio (tela preta minimalista, antes de qualquer menu).
     if (this.tela === TELAS.APRESENTA) {
@@ -1583,10 +1819,6 @@ class Jogo {
     // Título, modos e dificuldade compartilham a capa atrás do canvas.
     if (this.tela === TELAS.START) {
       this._desenharStart(ctx);
-      return;
-    }
-    if (this.tela === TELAS.HISTORIA) {
-      this.historia.desenhar(ctx);
       return;
     }
     if (this.tela === TELAS.MODO) {
@@ -1623,6 +1855,8 @@ class Jogo {
       ctx.save();
       ctx.translate(-Math.round(this.cameraX), 0); // mantém a câmera da luta
       this._desenharArena(ctx);
+      this.p1.pedra?.desenharTerreno(ctx);
+      this.p2.pedra?.desenharTerreno(ctx);
       this.p1.desenhar(ctx, this.debug);
       this.p2.desenhar(ctx, this.debug);
       this.particulas.desenhar(ctx);
@@ -1642,12 +1876,19 @@ class Jogo {
     }
     ctx.translate(-Math.round(this.cameraX), 0); // desloca o mundo sob a tela
     this._desenharArena(ctx);
+    this.p1.pedra?.desenharTerreno(ctx);
+    this.p2.pedra?.desenharTerreno(ctx);
     if (this.p1.estado === ESTADOS.LIGHTNING || this.p2.estado === ESTADOS.LIGHTNING) {
       ctx.fillStyle = "rgba(15,4,25,0.24)";
       ctx.fillRect(Math.floor(this.cameraX) - 12, -12, LARGURA + 24, ALTURA + 24);
     }
-    this.p1.desenhar(ctx, this.debug);
-    this.p2.desenhar(ctx, this.debug);
+    if (this.online?.ativo) {
+      this.online.desenharLutador(ctx, this.p1, this.debug);
+      this.online.desenharLutador(ctx, this.p2, this.debug);
+    } else {
+      this.p1.desenhar(ctx, this.debug);
+      this.p2.desenhar(ctx, this.debug);
+    }
     for (const p of this.projeteis) p.desenhar(ctx);
     this.particulas.desenhar(ctx);
     // Rótulo "TECH!" no ponto do clash de agarrão (sobe e some).
@@ -1668,6 +1909,8 @@ class Jogo {
     }
     this._desenharArenaFrente(ctx); // camadas/NPCs de primeiro plano
     ctx.restore();
+
+    if (this.p1.combateNevoa || this.p2.combateNevoa) CombateNevoa.desenharDominio(ctx, this.p1, this.p2);
 
     // Filtro CRT global sobre o mundo (HUD/anúncios/pause ficam nítidos acima).
     if (this.crt) this._scanlines(ctx);
@@ -1824,6 +2067,16 @@ class Jogo {
     this._statusCascoHUD(ctx, this.p2, LARGURA - 30, y + h + 70, true);
     this._statusMagiaHUD(ctx, this.p1, 30, y + h + 70, false);
     this._statusMagiaHUD(ctx, this.p2, LARGURA - 30, y + h + 70, true);
+    for (const lutador of [this.p1, this.p2]) {
+      if (!lutador.roe) continue;
+      const direita = lutador.slot === "p2";
+      const tempo = lutador.recargaRaios;
+      ctx.textAlign = direita ? "right" : "left";
+      ctx.fillStyle = "#a2efd1";
+      ctx.font = "bold 12px 'Segoe UI', sans-serif";
+      ctx.fillText(`SOLO DO ALÉM · ${tempo > 0 ? Math.ceil(tempo) + " s" : "PRONTO"}`,
+        direita ? LARGURA - 30 : 30, y + h + 70);
+    }
 
     ctx.fillStyle = "#000";
     ctx.fillRect(LARGURA / 2 - 38, y - 4, 76, h + 8);
@@ -1885,7 +2138,7 @@ class Jogo {
     this._textoCentral(
       ctx,
       mostrarLutar ? "FIGHT!" : "ROUND " + this.roundAtual,
-      null,
+      mostrarLutar ? null : this.p1.perfil.fraseEntrada || this.p2.perfil.fraseEntrada,
       mostrarLutar ? "#36d23a" : "#ffd34d",
     );
   }
@@ -1904,6 +2157,7 @@ class Jogo {
   }
 
   _desenharVitoria(ctx) {
+    if (this.online?.ativo) return;
     const v = this.vencedorPartida === "p1" ? this.p1 : this.p2;
     const agora = performance.now();
     const CY = ALTURA / 2;
@@ -2484,7 +2738,7 @@ class Jogo {
     const sel = this.selecaoMapa;
     const agora = performance.now();
     const visual = (this.menuVisual ??= new MenuVisual());
-    const quarto = this.recursos.artesHistoria?.quarto;
+    const quarto = this.recursos.fundoSelecaoMapa;
 
     if (quarto?.naturalWidth) {
       this._desenharThumb(ctx, quarto, 0, 0, LARGURA, ALTURA);
@@ -2579,6 +2833,10 @@ class Jogo {
 
   // Desenha um lutador (sprite idle) em ESPAÇO DE TELA, virado para o centro.
   _desenharLutadorVS(ctx, pers, x, facing) {
+    if (pers === "tesoura") {
+      TesouraCombate.apresentar(ctx, this.recursos, x, CHAO_Y, facing);
+      return;
+    }
     const fr = this.recursos.frame(pers, "idle", 0);
     const escala = ESCALA * (this.recursos.manifest.players[pers]?.combate?.escalaSprite || 1);
     const dw = this.recursos.frameW * escala;
@@ -2604,6 +2862,12 @@ class Jogo {
     if (fr && fr.ok) {
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(fr.img, dx, dy, dw, dh);
+      const equipamento = this.recursos.manifest.players[pers]?.combate?.swan;
+      if (equipamento) {
+        const pose = this.recursos.meta(pers, "idle").poses[0];
+        const [ox, oy, largura, rotacao] = equipamento.ancoras[pose];
+        SwanCombate.escudo(ctx, x + ox, CHAO_Y + oy, largura, rotacao);
+      }
     }
     ctx.restore();
   }
@@ -2644,8 +2908,23 @@ class Jogo {
     // 2) LUTADORES deslizando das bordas (P1 esquerda, P2 direita), se encarando.
     const persP1 = PERSONAGENS[this.escolha.p1];
     const persP2 = PERSONAGENS[this.escolha.p2];
-    this._desenharLutadorVS(ctx, persP1, vs.p1x, 1);
-    this._desenharLutadorVS(ctx, persP2, vs.p2x, -1);
+    if (this.online?.ativo) {
+      for (const [personagem, x, cor, lado] of [[persP1, vs.p1x, "#d94b4d", 1], [persP2, vs.p2x, "#4d82dc", -1]]) {
+        const imagem = this.recursos.artesSelecao[personagem]?.principal;
+        if (imagem) {
+          ctx.save();
+          ctx.shadowColor = cor;
+          ctx.shadowBlur = 24;
+          const altura = 385;
+          const largura = imagem.width * altura / imagem.height;
+          ctx.drawImage(imagem, x - largura / 2, CHAO_Y - altura, largura, altura);
+          ctx.restore();
+        } else this._desenharLutadorVS(ctx, personagem, x, lado);
+      }
+    } else {
+      this._desenharLutadorVS(ctx, persP1, vs.p1x, 1);
+      this._desenharLutadorVS(ctx, persP2, vs.p2x, -1);
+    }
 
     // Nomes abaixo de cada sprite (fonte arcade/maiúsculas).
     ctx.textAlign = "center";

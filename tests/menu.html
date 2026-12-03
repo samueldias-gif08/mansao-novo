@@ -57,8 +57,8 @@
     const capaVisivel = () => janela.document.querySelector(".capa-menu-arte:not([hidden])");
     const fundo = capaVisivel();
     exigir(fundo === recursos.capaMenu, "Fundo só usa a capa carregada");
-    exigir(!jogo.acoesTitulo.hidden && !textos.includes("MANSÃO FIGHT"),
-      "Título vem da capa e o menu principal aparece");
+    exigir(!janela.document.querySelector("#assistir-historia, #pular-historia") &&
+      !textos.includes("MANSÃO FIGHT"), "Título usa a capa e não oferece História");
     exigir(jogo.ctx.getImageData(870, 70, 1, 1).data[3] < 90, "Capa permanece livre fora da coluna");
     tecla(undefined, START_TIMING.ociosoAttract + 0.1);
     exigir(jogo.start.fase === "attract", "Apresentação automática");
@@ -69,16 +69,14 @@
     tecla("Enter");
     exigir(jogo.start.fase === "saindo", "Confirmação do título");
     tecla(undefined, START_TIMING.saida + 0.1);
-    exigir(jogo.tela === TELAS.HISTORIA, "Título abre história");
-    tecla("Escape");
-    exigir(jogo.tela === TELAS.MODO && jogo.menuIndex === 0, "Pular abre modos");
+    exigir(jogo.tela === TELAS.MODO && jogo.menuIndex === 0, "Titulo abre modos diretamente");
     jogo.modoRevealT0 -= 700;
     textos.length = 0;
     jogo._desenhar();
     exigir(capaVisivel() === fundo && OPCOES_MENU.every(([nome]) => textos.includes(nome)),
       "Mesma capa e todas as opções");
     tecla("ArrowUp");
-    exigir(jogo.menuIndex === 2, "Seta acima contorna a lista");
+    exigir(jogo.menuIndex === OPCOES_MENU.length - 1, "Seta acima contorna a lista");
     tecla("KeyS");
     exigir(jogo.menuIndex === 0 && sons.includes("metálico"), "W/S e áudio de navegação");
     tecla("Enter");

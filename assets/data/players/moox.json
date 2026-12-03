@@ -1,0 +1,521 @@
+{
+  "nome": "MOOX VII",
+  "retrato": "moox-retrato.png",
+  "ficha": {
+    "estilo": "Dambe",
+    "lore": [
+      "Névoa espiritual e controle de campo.",
+      "Lutadora disciplinada que usa a guarda assimétrica para controlar a distância e contra-atacar."
+    ],
+    "atributos": {
+      "forca": 4.25,
+      "velocidade": 4.6,
+      "defesa": 4.5,
+      "especial": 4.5
+    },
+    "dificuldade": 4
+  },
+  "combate": {
+    "moox": true,
+    "vida": 88,
+    "escalaSprite": 1.05,
+    "velocidade": 1.16,
+    "impulsoPulo": 1.02,
+    "caminhada": 0.24,
+    "entradaAndando": 0.57,
+    "hurtboxes": {
+      "normal": [
+        55,
+        177
+      ],
+      "baixa": [
+        66,
+        105
+      ]
+    },
+    "avancoAgarrar": 124,
+    "maxCombo": 2,
+    "chutes": [
+      "kick"
+    ],
+    "chuteAvanco": "kick_round",
+    "chuteCombo": "kick_round",
+    "fraseVitoria": "Você já estava perdido antes mesmo de me enfrentar.",
+    "projetil": {
+      "fireball": {
+        "nome": "Espírito Carmesim",
+        "forma": "espirito-carmesim",
+        "dano": 8,
+        "vel": 538,
+        "cor": "#df8759",
+        "raio": 13,
+        "origem": [
+          48,
+          -115
+        ],
+        "tempoVida": 1.25,
+        "knockback": 135
+      }
+    }
+  },
+  "animacoes": {
+    "entry": {
+      "frames": 9,
+      "fps": 10,
+      "loop": false,
+      "poses": [
+        2,
+        20,
+        3,
+        20,
+        17,
+        13,
+        0,
+        28,
+        1
+      ]
+    },
+    "idle": {
+      "frames": 5,
+      "fps": 6,
+      "loop": true,
+      "poses": [
+        28,
+        28,
+        27,
+        28,
+        28
+      ]
+    },
+    "walk_forward": {
+      "frames": 4,
+      "fps": 12,
+      "loop": true,
+      "poses": [
+        2,
+        20,
+        3,
+        20
+      ]
+    },
+    "walk": {
+      "frames": 4,
+      "fps": 10,
+      "loop": true,
+      "poses": [
+        3,
+        20,
+        2,
+        20
+      ]
+    },
+    "run": {
+      "frames": 4,
+      "fps": 15,
+      "loop": true,
+      "poses": [
+        4,
+        21,
+        4,
+        21
+      ]
+    },
+    "jump": {
+      "frames": 4,
+      "fps": 17,
+      "loop": false,
+      "poses": [
+        31,
+        5,
+        31,
+        6
+      ]
+    },
+    "fall": {
+      "frames": 3,
+      "fps": 15,
+      "loop": false,
+      "poses": [
+        31,
+        6,
+        6
+      ]
+    },
+    "land": {
+      "frames": 4,
+      "fps": 19,
+      "loop": false,
+      "poses": [
+        7,
+        34,
+        8,
+        28
+      ]
+    },
+    "crouch": {
+      "frames": 2,
+      "fps": 18,
+      "loop": false,
+      "poses": [
+        34,
+        8
+      ]
+    },
+    "backdash": {
+      "frames": 3,
+      "fps": 21,
+      "loop": false,
+      "poses": [
+        22,
+        22,
+        17
+      ]
+    },
+    "kick": {
+      "frames": 5,
+      "fps": 19,
+      "loop": false,
+      "poses": [
+        30,
+        9,
+        9,
+        12,
+        28
+      ]
+    },
+    "kick_side": {
+      "frames": 5,
+      "fps": 18,
+      "loop": false,
+      "poses": [
+        12,
+        10,
+        10,
+        30,
+        0
+      ]
+    },
+    "kick_round": {
+      "frames": 5,
+      "fps": 18,
+      "loop": false,
+      "poses": [
+        30,
+        11,
+        11,
+        12,
+        28
+      ]
+    },
+    "kick_mid": {
+      "frames": 5,
+      "fps": 20,
+      "loop": false,
+      "poses": [
+        8,
+        23,
+        23,
+        34,
+        28
+      ]
+    },
+    "kick_jump": {
+      "frames": 5,
+      "fps": 18,
+      "loop": false,
+      "poses": [
+        5,
+        11,
+        11,
+        6,
+        0
+      ]
+    },
+    "fireball": {
+      "frames": 6,
+      "fps": 16,
+      "loop": false,
+      "poses": [
+        13,
+        32,
+        13,
+        14,
+        14,
+        28
+      ]
+    },
+    "grab": {
+      "frames": 8,
+      "fps": 15,
+      "loop": false,
+      "poses": [
+        27,
+        15,
+        15,
+        16,
+        16,
+        35,
+        34,
+        28
+      ]
+    },
+    "block": {
+      "frames": 4,
+      "fps": 8,
+      "loop": true,
+      "poses": [
+        17,
+        17,
+        27,
+        17
+      ]
+    },
+    "block_low": {
+      "frames": 1,
+      "fps": 10,
+      "loop": false,
+      "poses": [
+        8
+      ]
+    },
+    "block_hit": {
+      "frames": 3,
+      "fps": 18,
+      "loop": false,
+      "poses": [
+        29,
+        22,
+        17
+      ]
+    },
+    "sopro_raposa": {
+      "frames": 5,
+      "fps": 19,
+      "loop": false,
+      "poses": [
+        32,
+        14,
+        14,
+        33,
+        28
+      ]
+    },
+    "vortice_raposa": {
+      "frames": 8,
+      "fps": 13,
+      "loop": false,
+      "poses": [
+        32,
+        14,
+        18,
+        33,
+        33,
+        35,
+        27,
+        28
+      ]
+    },
+    "santuario_raposa": {
+      "frames": 8,
+      "fps": 12,
+      "loop": false,
+      "poses": [
+        32,
+        13,
+        32,
+        18,
+        18,
+        33,
+        27,
+        28
+      ]
+    },
+    "hit": {
+      "frames": 3,
+      "fps": 13,
+      "loop": false,
+      "poses": [
+        19,
+        19,
+        29
+      ]
+    },
+    "knockdown": {
+      "frames": 5,
+      "fps": 11,
+      "loop": false,
+      "poses": [
+        19,
+        7,
+        24,
+        24,
+        24
+      ]
+    },
+    "getup": {
+      "frames": 5,
+      "fps": 15,
+      "loop": false,
+      "poses": [
+        24,
+        25,
+        34,
+        29,
+        28
+      ]
+    },
+    "victory": {
+      "frames": 6,
+      "fps": 8,
+      "loop": true,
+      "poses": [
+        0,
+        13,
+        26,
+        26,
+        26,
+        26
+      ]
+    },
+    "ko": {
+      "frames": 3,
+      "fps": 11,
+      "loop": false,
+      "poses": [
+        19,
+        25,
+        24
+      ]
+    },
+    "defeat": {
+      "frames": 4,
+      "fps": 10,
+      "loop": false,
+      "poses": [
+        19,
+        34,
+        25,
+        25
+      ]
+    }
+  },
+  "golpes": {
+    "kick": {
+      "startup": 4,
+      "ativo": 6,
+      "recovery": 9,
+      "dano": 10,
+      "knockback": 153,
+      "alcance": [
+        12,
+        113
+      ],
+      "altura": [
+        -120,
+        -48
+      ],
+      "cancelavel": true,
+      "corImpacto": "#f5aa69"
+    },
+    "kick_side": {
+      "startup": 5,
+      "ativo": 6,
+      "recovery": 12,
+      "dano": 10,
+      "knockback": 168,
+      "alcance": [
+        14,
+        132
+      ],
+      "altura": [
+        -114,
+        -54
+      ],
+      "corImpacto": "#f5aa69"
+    },
+    "kick_round": {
+      "startup": 5,
+      "ativo": 7,
+      "recovery": 12,
+      "dano": 11,
+      "knockback": 159,
+      "alcance": [
+        12,
+        119
+      ],
+      "altura": [
+        -132,
+        -50
+      ],
+      "cancelavel": true,
+      "corImpacto": "#f5aa69"
+    },
+    "kick_mid": {
+      "startup": 5,
+      "ativo": 5,
+      "recovery": 12,
+      "dano": 7,
+      "knockback": 129,
+      "alcance": [
+        11,
+        107
+      ],
+      "altura": [
+        -54,
+        -8
+      ],
+      "tipo_altura": "baixo"
+    },
+    "kick_jump": {
+      "startup": 5,
+      "ativo": 6,
+      "recovery": 10,
+      "dano": 9,
+      "knockback": 140,
+      "alcance": [
+        12,
+        112
+      ],
+      "altura": [
+        -111,
+        -29
+      ]
+    },
+    "fireball": {
+      "startup": 11,
+      "ativo": 7,
+      "recovery": 0,
+      "dano": 8,
+      "knockback": 135,
+      "alcance": [
+        0,
+        0
+      ],
+      "altura": [
+        0,
+        0
+      ]
+    },
+    "agarra": {
+      "startup": 5,
+      "ativo": 5,
+      "recovery": 12,
+      "dano": 11,
+      "knockback": 176,
+      "alcance": [
+        9,
+        78
+      ],
+      "altura": [
+        -146,
+        -31
+      ],
+      "captura": 0.27,
+      "projecao": true,
+      "alvoNoChao": true,
+      "ignoraBloqueio": true,
+      "derruba": true,
+      "corImpacto": "#ffc486"
+    }
+  }
+}

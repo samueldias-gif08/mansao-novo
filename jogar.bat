@@ -15,24 +15,16 @@ REM --- Tenta Python ---
 python --version >nul 2>&1
 if %errorlevel% == 0 (
     echo Usando Python para o servidor...
-    start "" cmd /c "timeout /t 1 >nul & start http://localhost:8000/index.html"
-    echo Jogo: http://localhost:8000/index.html
-    echo Deixe esta janela ABERTA enquanto joga.
-    echo Para parar o servidor, FECHE esta janela.
-    echo.
-    python serve.py
+    python serve.py --abrir
+    if errorlevel 1 pause
     goto :fim
 )
 
 py --version >nul 2>&1
 if %errorlevel% == 0 (
     echo Usando Python (py) para o servidor...
-    start "" cmd /c "timeout /t 1 >nul & start http://localhost:8000/index.html"
-    echo Jogo: http://localhost:8000/index.html
-    echo Deixe esta janela ABERTA enquanto joga.
-    echo Para parar o servidor, FECHE esta janela.
-    echo.
-    py serve.py
+    py serve.py --abrir
+    if errorlevel 1 pause
     goto :fim
 )
 

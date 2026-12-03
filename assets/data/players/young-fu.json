@@ -1,0 +1,509 @@
+{
+  "nome": "YOUNG FU",
+  "retrato": "young-fu-retrato.png",
+  "ficha": {
+    "estilo": "Sanda",
+    "lore": [
+      "Névoa espiritual e controle de campo.",
+      "Mestre ancestral que controla a distância com projeções e correntes de vento."
+    ],
+    "atributos": {
+      "forca": 3.9,
+      "velocidade": 3.75,
+      "defesa": 4,
+      "especial": 4.75
+    },
+    "dificuldade": 4
+  },
+  "combate": {
+    "youngFu": true,
+    "vida": 85,
+    "escalaSprite": 1.06,
+    "velocidade": 0.96,
+    "impulsoPulo": 0.97,
+    "caminhada": 0.28,
+    "hurtboxes": {
+      "normal": [
+        54,
+        174
+      ],
+      "baixa": [
+        65,
+        103
+      ]
+    },
+    "avancoAgarrar": 100,
+    "maxCombo": 2,
+    "chutes": [
+      "kick"
+    ],
+    "chuteAvanco": "kick_round",
+    "chuteCombo": "kick_round",
+    "fraseVitoria": "Até o mais forte se perde na névoa.",
+    "projetil": {
+      "fireball": {
+        "nome": "Chama do Além",
+        "forma": "chama-espiritual",
+        "dano": 8,
+        "vel": 485,
+        "cor": "#b8a0f6",
+        "raio": 13,
+        "origem": [
+          45,
+          -105
+        ],
+        "tempoVida": 1.45,
+        "knockback": 117
+      }
+    }
+  },
+  "animacoes": {
+    "entry": {
+      "frames": 8,
+      "fps": 8,
+      "loop": false,
+      "poses": [
+        25,
+        23,
+        23,
+        1,
+        26,
+        13,
+        0,
+        1
+      ]
+    },
+    "idle": {
+      "frames": 6,
+      "fps": 6,
+      "loop": true,
+      "poses": [
+        0,
+        35,
+        35,
+        1,
+        1,
+        35
+      ]
+    },
+    "walk_forward": {
+      "frames": 4,
+      "fps": 11,
+      "loop": true,
+      "poses": [
+        2,
+        20,
+        3,
+        20
+      ]
+    },
+    "walk": {
+      "frames": 4,
+      "fps": 10,
+      "loop": true,
+      "poses": [
+        3,
+        20,
+        2,
+        20
+      ]
+    },
+    "run": {
+      "frames": 4,
+      "fps": 13,
+      "loop": true,
+      "poses": [
+        4,
+        21,
+        4,
+        21
+      ]
+    },
+    "jump": {
+      "frames": 4,
+      "fps": 15,
+      "loop": false,
+      "poses": [
+        34,
+        5,
+        5,
+        6
+      ]
+    },
+    "fall": {
+      "frames": 3,
+      "fps": 14,
+      "loop": false,
+      "poses": [
+        5,
+        6,
+        6
+      ]
+    },
+    "land": {
+      "frames": 4,
+      "fps": 18,
+      "loop": false,
+      "poses": [
+        7,
+        23,
+        8,
+        0
+      ]
+    },
+    "crouch": {
+      "frames": 2,
+      "fps": 18,
+      "loop": false,
+      "poses": [
+        7,
+        8
+      ]
+    },
+    "kick": {
+      "frames": 6,
+      "fps": 18,
+      "loop": false,
+      "poses": [
+        22,
+        9,
+        9,
+        28,
+        22,
+        0
+      ]
+    },
+    "kick_side": {
+      "frames": 5,
+      "fps": 17,
+      "loop": false,
+      "poses": [
+        22,
+        10,
+        10,
+        22,
+        0
+      ]
+    },
+    "kick_round": {
+      "frames": 5,
+      "fps": 17,
+      "loop": false,
+      "poses": [
+        22,
+        11,
+        11,
+        22,
+        0
+      ]
+    },
+    "kick_mid": {
+      "frames": 5,
+      "fps": 17,
+      "loop": false,
+      "poses": [
+        23,
+        12,
+        12,
+        23,
+        0
+      ]
+    },
+    "kick_jump": {
+      "frames": 5,
+      "fps": 16,
+      "loop": false,
+      "poses": [
+        5,
+        11,
+        11,
+        6,
+        0
+      ]
+    },
+    "fireball": {
+      "frames": 7,
+      "fps": 15,
+      "loop": false,
+      "poses": [
+        1,
+        31,
+        13,
+        14,
+        14,
+        33,
+        0
+      ]
+    },
+    "grab": {
+      "frames": 8,
+      "fps": 14,
+      "loop": false,
+      "poses": [
+        1,
+        15,
+        15,
+        16,
+        16,
+        16,
+        23,
+        0
+      ]
+    },
+    "block": {
+      "frames": 4,
+      "fps": 10,
+      "loop": true,
+      "poses": [
+        29,
+        17,
+        17,
+        29
+      ]
+    },
+    "block_low": {
+      "frames": 1,
+      "fps": 12,
+      "loop": false,
+      "poses": [
+        8
+      ]
+    },
+    "sopro": {
+      "frames": 5,
+      "fps": 18,
+      "loop": false,
+      "poses": [
+        27,
+        14,
+        14,
+        33,
+        0
+      ]
+    },
+    "vortice": {
+      "frames": 8,
+      "fps": 13,
+      "loop": false,
+      "poses": [
+        31,
+        27,
+        33,
+        33,
+        18,
+        27,
+        35,
+        0
+      ]
+    },
+    "dominio": {
+      "frames": 8,
+      "fps": 12,
+      "loop": false,
+      "poses": [
+        26,
+        32,
+        31,
+        18,
+        18,
+        18,
+        31,
+        0
+      ]
+    },
+    "hit": {
+      "frames": 3,
+      "fps": 12,
+      "loop": false,
+      "poses": [
+        19,
+        19,
+        1
+      ]
+    },
+    "knockdown": {
+      "frames": 5,
+      "fps": 11,
+      "loop": false,
+      "poses": [
+        19,
+        7,
+        24,
+        24,
+        24
+      ]
+    },
+    "getup": {
+      "frames": 5,
+      "fps": 13,
+      "loop": false,
+      "poses": [
+        24,
+        25,
+        23,
+        1,
+        0
+      ]
+    },
+    "victory": {
+      "frames": 6,
+      "fps": 8,
+      "loop": true,
+      "poses": [
+        0,
+        13,
+        27,
+        26,
+        26,
+        26
+      ]
+    },
+    "ko": {
+      "frames": 3,
+      "fps": 11,
+      "loop": false,
+      "poses": [
+        19,
+        25,
+        24
+      ]
+    },
+    "defeat": {
+      "frames": 4,
+      "fps": 9,
+      "loop": false,
+      "poses": [
+        19,
+        23,
+        25,
+        25
+      ]
+    },
+    "block_hit": {
+      "frames": 2,
+      "fps": 20,
+      "loop": false,
+      "poses": [
+        30,
+        29
+      ]
+    }
+  },
+  "golpes": {
+    "kick": {
+      "startup": 4,
+      "ativo": 6,
+      "recovery": 10,
+      "dano": 8,
+      "knockback": 136,
+      "alcance": [
+        12,
+        109
+      ],
+      "altura": [
+        -116,
+        -56
+      ],
+      "cancelavel": true
+    },
+    "kick_side": {
+      "startup": 5,
+      "ativo": 6,
+      "recovery": 13,
+      "dano": 9,
+      "knockback": 170,
+      "alcance": [
+        15,
+        133
+      ],
+      "altura": [
+        -119,
+        -64
+      ]
+    },
+    "kick_round": {
+      "startup": 5,
+      "ativo": 6,
+      "recovery": 13,
+      "dano": 9,
+      "knockback": 155,
+      "alcance": [
+        12,
+        122
+      ],
+      "altura": [
+        -138,
+        -57
+      ],
+      "cancelavel": true
+    },
+    "kick_mid": {
+      "startup": 5,
+      "ativo": 6,
+      "recovery": 15,
+      "dano": 7,
+      "knockback": 130,
+      "alcance": [
+        10,
+        114
+      ],
+      "altura": [
+        -55,
+        -9
+      ],
+      "tipo_altura": "baixo",
+      "derruba": true
+    },
+    "kick_jump": {
+      "startup": 5,
+      "ativo": 6,
+      "recovery": 11,
+      "dano": 8,
+      "knockback": 137,
+      "alcance": [
+        12,
+        106
+      ],
+      "altura": [
+        -118,
+        -35
+      ]
+    },
+    "fireball": {
+      "startup": 12,
+      "ativo": 7,
+      "recovery": 0,
+      "dano": 8,
+      "knockback": 117,
+      "alcance": [
+        0,
+        0
+      ],
+      "altura": [
+        0,
+        0
+      ]
+    },
+    "agarra": {
+      "startup": 5,
+      "ativo": 6,
+      "recovery": 13,
+      "dano": 12,
+      "knockback": 175,
+      "alcance": [
+        9,
+        80
+      ],
+      "altura": [
+        -139,
+        -31
+      ],
+      "captura": 0.28,
+      "projecao": true,
+      "alvoNoChao": true,
+      "ignoraBloqueio": true,
+      "derruba": true,
+      "corImpacto": "#d3beff"
+    }
+  }
+}

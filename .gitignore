@@ -1,1 +1,4 @@
 .claude
+__pycache__/
+.browser-check/online-deps/
+.browser-check/online-node/

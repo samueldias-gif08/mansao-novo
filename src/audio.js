@@ -1,5 +1,6 @@
 "use strict";
 
+const aleatorioAudio = Math.random.bind(Math);
 /* ===========================================================================
    6) ÁUDIO — Web Audio API sintetizado (sem arquivos)
    Inicializa só após um gesto do usuário (regra dos navegadores).
@@ -52,7 +53,7 @@ class AudioFX {
     const n = Math.floor(this.ctx.sampleRate * dur);
     const buf = this.ctx.createBuffer(1, n, this.ctx.sampleRate);
     const data = buf.getChannelData(0);
-    for (let i = 0; i < n; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / n);
+    for (let i = 0; i < n; i++) data[i] = (aleatorioAudio() * 2 - 1) * (1 - i / n);
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
     const filtro = this.ctx.createBiquadFilter();
@@ -71,6 +72,100 @@ class AudioFX {
     if (!this.ligado) return;
     this._tom(220, 90, 0.1, "square", 0.5);
     this._ruido(0.06, 0.25, 1200);
+  }
+
+  espirito(golpe, carmesim = false) {
+    if (!this.ligado) return;
+    const vento = golpe === "vortice";
+    const longo = golpe === "dominio";
+    this._ruido(vento ? 0.5 : 0.21, vento ? 0.17 : 0.07, 1100);
+    this._tom(vento ? 280 : carmesim ? 244 : 180, vento ? 72 : carmesim ? 404 : 285, longo ? 0.62 : 0.33, "sine", 0.12);
+    this._tom(335, 146, 0.35, "triangle", 0.045, 0.06);
+  }
+
+  pulsoRichard(efeito) {
+    if (!this.ligado) return;
+    if (efeito === "preparo") {
+      this._tom(88, 43, 0.17, "sine", 0.24);
+      this._tom(73, 43, 0.15, "sine", 0.17, 0.19);
+    } else if (efeito === "cura" || efeito === "absorve") {
+      this._tom(350, 680, 0.27, "sine", 0.16);
+      this._tom(520, 1040, 0.34, "triangle", 0.10, 0.11);
+    } else {
+      const disparo = efeito === "pulso";
+      this._tom(disparo ? 760 : 300, disparo ? 240 : 540, 0.22, "sine", 0.14);
+    }
+  }
+
+  tesoura(efeito) {
+    if (!this.ligado) return;
+    if (efeito === "funde") {
+      this._tom(188, 780, 0.61, "triangle", 0.15);
+      this._tom(373, 1010, 0.29, "sine", 0.13, 0.17);
+    } else if (efeito === "fecha") {
+      this._ruido(0.13, 0.23, 3500);
+      this._tom(1500, 490, 0.22, "triangle", 0.17);
+    } else {
+      this._ruido(0.17, 0.12, 3900);
+      this._tom(efeito === "investida" ? 490 : 890, 210, 0.24, "sine", 0.14);
+    }
+  }
+
+  papel(efeito) {
+    if (!this.ligado) return;
+    if (efeito === "rasga") {
+      this._ruido(0.11, 0.16, 3200);
+      this._ruido(0.062, 0.11, 4700, 0.045);
+    } else if (efeito === "dobra") {
+      this._ruido(0.19, 0.12, 1650);
+      this._ruido(0.075, 0.15, 3750, 0.087);
+    } else {
+      this._ruido(0.14, 0.11, 3900);
+      this._tom(510, 205, 0.12, "sine", 0.075);
+    }
+  }
+
+  pedra(efeito) {
+    if (!this.ligado) return;
+    if (efeito === "impacto") {
+      this._tom(118, 30, 0.35, "sine", 0.33);
+      this._ruido(0.26, 0.22, 900);
+    } else if (efeito === "passo") {
+      this._tom(84, 46, 0.12, "sine", 0.09);
+      this._ruido(0.05, 0.09, 600);
+    } else if (efeito === "preparo") {
+      this._tom(49, 87, 0.31, "triangle", 0.15);
+      this._ruido(0.2, 0.09, 380);
+    } else {
+      this._tom(efeito === "disparo" ? 350 : 150, 59, 0.16, "triangle", 0.19);
+      this._ruido(0.12, 0.16, efeito === "disparo" ? 1650 : 950);
+    }
+  }
+
+  swan(efeito) {
+    if (!this.ligado) return;
+    if (efeito === "metal" || efeito === "pega") {
+      this._tom(1380, 1090, 0.17, "triangle", 0.15);
+      this._tom(920, 710, 0.12, "sine", 0.11);
+      this._ruido(0.08, 0.12, 2100);
+    } else if (efeito === "raio" || efeito === "selo") {
+      this._tom(155, 460, 0.28, "triangle", 0.17);
+      this._tom(380, 710, 0.45, "sine", 0.14, 0.04);
+    } else {
+      this._ruido(0.17, 0.12, 1900);
+      this._tom(efeito === "lanca" ? 430 : 650, 205, 0.25, "sine", 0.15);
+    }
+  }
+
+  guitarraRoe(nota, forte = false) {
+    if (!this.ligado) return;
+    for (const [i, harm] of [1, 2, 3, 5].entries()) {
+      const freq = nota * harm;
+      this._tom(freq * 1.012, freq, 0.32 - i * 0.046, i ? "sine" : "triangle",
+        (forte ? 0.24 : 0.16) / (i + 1), i * 0.002);
+      this._tom(freq, freq * 0.998, 0.14, "triangle", 0.025 / (i + 1), 0.085);
+    }
+    this._ruido(0.04, 0.08, 1850);
   }
 
   capoeira(efeito) {

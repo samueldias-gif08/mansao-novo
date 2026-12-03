@@ -1,0 +1,342 @@
+{
+  "nome": "PRINCESS SWAN",
+  "retrato": "swan-retrato.png",
+  "ficha": {
+    "estilo": "Vale-Tudo",
+    "lore": [
+      "Defesa, dualidade e contra-ataques.",
+      "Heroína disciplinada, guardiã do equilíbrio."
+    ],
+    "atributos": {
+      "forca": 4.25,
+      "velocidade": 4.25,
+      "defesa": 4.9,
+      "especial": 4.75
+    },
+    "dificuldade": 4
+  },
+  "combate": {
+    "vida": 95,
+    "velocidade": 1.04,
+    "caminhada": 0.31,
+    "impulsoPulo": 1.02,
+    "entradaAndando": 0.48,
+    "avancoAgarrar": 135,
+    "maxCombo": 1,
+    "hurtboxes": {
+      "normal": [
+        56,
+        182
+      ],
+      "baixa": [
+        69,
+        128
+      ]
+    },
+    "chutes": [
+      "kick"
+    ],
+    "chuteAvanco": "kick_front",
+    "fraseVitoria": "Sem equilíbrio, até a maior força se torna inútil.",
+    "swan": {
+      "ancoras": [
+        [34,-132,0.78,-0.29],
+        [27,-111,0.73,-0.23],
+        [36,-94,0.66,-0.16],
+        [28,-100,0.65,-0.15],
+        [45,-110,0.64,-0.27],
+        [28,-90,0.74,-0.35],
+        [42,-106,0.75,-0.47],
+        [52,-44,0.7,0.28],
+        [44,-34,0.76,0.16],
+        [35,-139,0.91,-0.2],
+        [26,-106,0.74,0.28],
+        [78,-142,0.8,-0.65],
+        [-25,-107,0.66,0.2],
+        [22,-140,0.73,-0.28],
+        [30,-85,0.73,-0.22],
+        [20,-146,0.7,-0.32],
+        [14,-125,0.69,0.15],
+        [18,-137,0.67,-0.25],
+        [-12,-104,0.72,0.22],
+        [50,-113,0.72,-0.22],
+        [54,-112,0.72,0.28],
+        [70,-13,0.71,-0.43],
+        [46,-88,0.64,-0.38],
+        [33,-118,0.68,0.23],
+        [46,-49,0.65,-0.2],
+        [33,-131,0.78,-0.3],
+        [34,-124,0.75,-0.28],
+        [28,-119,0.8,-0.31],
+        [30,-131,0.9,-0.24],
+        [39,-96,0.64,-0.23],
+        [41,-96,0.62,-0.25],
+        [40,-93,0.65,-0.23],
+        [28,-102,0.68,-0.2],
+        [26,-120,0.85,-0.25],
+        [-17,-111,0.7,0.28],
+        [66,-130,0.86,-0.56],
+        [30,-87,0.7,0.16]
+      ]
+    },
+    "projetil": {
+      "fireball": {
+        "nome": "Orbe da Dualidade",
+        "forma": "dualidade",
+        "dano": 8,
+        "vel": 590,
+        "raio": 13,
+        "origem": [
+          48,
+          -137
+        ],
+        "tempoVida": 1.45,
+        "knockback": 130,
+        "cor": "#e9ecfa"
+      },
+      "raio_swan": {
+        "nome": "Equilíbrio Absoluto",
+        "forma": "dualidade",
+        "dano": 0,
+        "vel": 940,
+        "raio": 14,
+        "origem": [
+          48,
+          -136
+        ],
+        "tempoVida": 0.56,
+        "knockback": 0,
+        "cor": "#f8f8ff"
+      }
+    }
+  },
+  "animacoes": {
+    "entry": {"frames": 12, "fps": 12, "loop": false, "poses": [2, 3, 2, 3, 2, 3, 25, 28, 28, 25, 26, 25]},
+    "idle": {"frames": 8, "fps": 14, "loop": true, "poses": [25, 25, 26, 26, 27, 27, 26, 26]},
+    "walk": {"frames": 6, "fps": 12, "loop": true, "poses": [3, 3, 1, 2, 2, 0]},
+    "walk_forward": {"frames": 6, "fps": 12, "loop": true, "poses": [2, 2, 0, 3, 3, 1]},
+    "run": {"frames": 8, "fps": 20, "loop": true, "poses": [29, 29, 30, 30, 31, 31, 32, 32]},
+    "jump": {"frames": 4, "fps": 18, "loop": false, "poses": [7, 17, 5, 5]},
+    "fall": {"frames": 3, "fps": 16, "loop": false, "poses": [5, 6, 6]},
+    "land": {"frames": 5, "fps": 20, "loop": false, "poses": [6, 7, 7, 1, 0]},
+    "crouch": {"frames": 4, "fps": 18, "loop": false, "poses": [1, 7, 8, 8]},
+    "block": {"frames": 3, "fps": 20, "loop": false, "poses": [25, 28, 28]},
+    "block_low": {"frames": 3, "fps": 20, "loop": false, "poses": [7, 8, 8]},
+    "kick": {
+      "frames": 9,
+      "fps": 30,
+      "loop": false,
+      "poses": [
+        0,
+        1,
+        17,
+        16,
+        16,
+        16,
+        17,
+        1,
+        0
+      ]
+    },
+    "kick_front": {
+      "frames": 9,
+      "fps": 30,
+      "loop": false,
+      "poses": [
+        0,
+        1,
+        17,
+        13,
+        13,
+        13,
+        17,
+        1,
+        0
+      ]
+    },
+    "kick_side": {
+      "frames": 9,
+      "fps": 30,
+      "loop": false,
+      "poses": [
+        0,
+        1,
+        17,
+        15,
+        15,
+        15,
+        17,
+        1,
+        0
+      ]
+    },
+    "kick_mid": {
+      "frames": 9,
+      "fps": 30,
+      "loop": false,
+      "poses": [
+        1,
+        7,
+        8,
+        14,
+        14,
+        14,
+        8,
+        7,
+        1
+      ]
+    },
+    "kick_jump": {
+      "frames": 9,
+      "fps": 30,
+      "loop": false,
+      "poses": [
+        5,
+        17,
+        17,
+        13,
+        13,
+        13,
+        6,
+        6,
+        5
+      ]
+    },
+    "grab": {"frames": 15, "fps": 24, "loop": false, "poses": [0, 0, 18, 18, 18, 18, 18, 19, 19, 19, 19, 19, 7, 1, 0]},
+    "fireball": {
+      "frames": 12,
+      "fps": 30,
+      "loop": false,
+      "poses": [
+        25,
+        26,
+        33,
+        33,
+        33,
+        34,
+        34,
+        34,
+        34,
+        34,
+        26,
+        25
+      ]
+    },
+    "escudo_swan": {"frames": 12, "fps": 30, "loop": false, "poses": [0, 10, 10, 10, 10, 10, 11, 11, 11, 11, 1, 0]},
+    "recepcao_swan": {"frames": 4, "fps": 20, "loop": false, "poses": [35, 35, 28, 25]},
+    "raio_swan": {
+      "frames": 18,
+      "fps": 30,
+      "loop": false,
+      "poses": [
+        25,
+        26,
+        33,
+        33,
+        33,
+        33,
+        33,
+        33,
+        33,
+        33,
+        34,
+        34,
+        34,
+        34,
+        34,
+        26,
+        26,
+        25
+      ]
+    },
+    "danca_swan": {
+      "frames": 64,
+      "fps": 60,
+      "loop": false,
+      "poses": [
+        28,
+        28,
+        28,
+        28,
+        28,
+        28,
+        28,
+        17,
+        17,
+        17,
+        13,
+        13,
+        13,
+        13,
+        13,
+        17,
+        17,
+        28,
+        28,
+        28,
+        28,
+        28,
+        28,
+        28,
+        28,
+        26,
+        26,
+        17,
+        17,
+        16,
+        16,
+        16,
+        16,
+        16,
+        17,
+        17,
+        28,
+        28,
+        28,
+        28,
+        28,
+        28,
+        28,
+        28,
+        28,
+        28,
+        17,
+        17,
+        17,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        17,
+        17,
+        17,
+        26,
+        26,
+        26,
+        25,
+        25,
+        25
+      ]
+    },
+    "hit": {"frames": 5, "fps": 20, "loop": false, "poses": [20, 20, 20, 7, 0]},
+    "knockdown": {"frames": 4, "fps": 18, "loop": false, "poses": [20, 20, 21, 21]},
+    "getup": {"frames": 7, "fps": 20, "loop": false, "poses": [21, 22, 22, 7, 7, 1, 0]},
+    "ko": {"frames": 4, "fps": 18, "loop": false, "poses": [20, 20, 24, 21]},
+    "defeat": {"frames": 8, "fps": 12, "loop": false, "poses": [20, 20, 7, 22, 24, 24, 24, 24]},
+    "victory": {"frames": 12, "fps": 12, "loop": false, "poses": [25, 26, 28, 26, 36, 36, 36, 36, 36, 36, 36, 36]},
+    "throw_tech": {"frames": 4, "fps": 20, "loop": false, "poses": [18, 20, 9, 0]}
+  },
+  "golpes": {
+    "kick": {"startup": 6, "ativo": 6, "recovery": 13, "dano": 10, "knockback": 135, "alcance": [13, 100], "altura": [-168, -90], "tipo_altura": "alto", "corImpacto": "#e2e8fa"},
+    "kick_front": {"startup": 6, "ativo": 6, "recovery": 12, "dano": 9, "knockback": 144, "alcance": [15, 112], "altura": [-160, -93], "tipo_altura": "medio", "corImpacto": "#e2e8fa"},
+    "kick_side": {"startup": 6, "ativo": 6, "recovery": 16, "dano": 10, "knockback": 158, "alcance": [15, 120], "altura": [-158, -82], "tipo_altura": "medio", "corImpacto": "#e2e8fa"},
+    "kick_mid": {"startup": 6, "ativo": 6, "recovery": 15, "dano": 7, "knockback": 120, "alcance": [13, 126], "altura": [-46, -8], "tipo_altura": "baixo", "corImpacto": "#e2e8fa"},
+    "kick_jump": {"startup": 6, "ativo": 6, "recovery": 13, "dano": 9, "knockback": 145, "alcance": [15, 106], "altura": [-152, -70], "tipo_altura": "medio", "corImpacto": "#e2e8fa"},
+    "fireball": {"startup": 10, "ativo": 8, "recovery": 0, "dano": 8, "knockback": 130, "alcance": [0, 0], "altura": [0, 0], "tipo_altura": "medio"},
+    "raio_swan": {"startup": 20, "ativo": 8, "recovery": 0, "dano": 0, "knockback": 0, "alcance": [0, 0], "altura": [0, 0], "tipo_altura": "medio"},
+    "agarra": {"startup": 5, "ativo": 7, "recovery": 15, "dano": 13, "knockback": 185, "alcance": [10, 82], "altura": [-151, -36], "tipo_altura": "medio", "alvoNoChao": true, "captura": 0.31, "projecao": true, "ignoraBloqueio": true, "derruba": true, "corImpacto": "#e2e8fa"},
+    "danca_swan": {"recovery": 14, "impactos": [{"startup": 10, "ativo": 5, "recovery": 0, "dano": 5, "knockback": 26, "alcance": [9, 119], "altura": [-151, -75], "tipo_altura": "medio", "corImpacto": "#e2e8fa", "empurraoFixo": true}, {"startup": 29, "ativo": 5, "recovery": 0, "dano": 6, "knockback": 29, "alcance": [9, 123], "altura": [-167, -85], "tipo_altura": "medio", "corImpacto": "#e2e8fa", "empurraoFixo": true}, {"startup": 49, "ativo": 6, "recovery": 0, "dano": 9, "knockback": 160, "alcance": [13, 134], "altura": [-153, -68], "tipo_altura": "medio", "corImpacto": "#e2e8fa", "empurraoFixo": true, "derruba": true}]}
+  }
+}

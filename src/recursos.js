@@ -81,7 +81,7 @@ class Recursos {
     // Retratos da tela de seleção (fotos reais), por personagem.
     this.retratos = {};
     this.artesSelecao = {};
-    this.artesHistoria = {};
+    this.fundoSelecaoMapa = null;
     this.capaMenu = null;
     // Imagem de fundo da arena (largura = MUNDO_L x altura = ALTURA).
     // Opcional: se não existir, o cenário procedural é usado como fallback.
@@ -90,18 +90,52 @@ class Recursos {
 
   async precarregar(onProgresso) {
     const tarefas = [];
+    if (this.manifest.players.tesoura) {
+      tarefas.push(carregarImagem("assets/sprites/tesoura/lamina.png").then(({ img, ok }) => {
+        if (ok) this.armaTesoura = img;
+      }));
+      this.metamorfoseTesoura = [];
+      for (let i = 0; i < 4; i++) {
+        tarefas.push(carregarImagem("assets/sprites/tesoura/fusao_" + i + ".png").then(({ img, ok }) => {
+          if (ok) this.metamorfoseTesoura[i] = img;
+        }));
+      }
+    }
+    if (this.manifest.players.papel) {
+      this.texturasPapel = {};
+      for (const tipo of ["escudo", "bola", "lamina", "dobra"]) {
+        tarefas.push(carregarImagem("assets/sprites/papel/" + tipo + ".png").then(({ img, ok }) => {
+          if (ok) this.texturasPapel[tipo] = img;
+        }));
+      }
+    }
+    if (this.manifest.players.pedra) {
+      this.rochasPedra = {};
+      for (const tipo of ["rocha", "coluna", "muralha"]) {
+        tarefas.push(carregarImagem(`assets/sprites/pedra/${tipo}.png`).then(({ img, ok }) => {
+          if (ok) this.rochasPedra[tipo] = img;
+        }));
+      }
+    }
+    if (this.manifest.players.moox) {
+      tarefas.push(carregarImagem("assets/sprites/moox/raposa.png").then(({ img, ok }) => {
+        if (ok) this.raposaMoox = img;
+      }));
+    }
+    if (this.manifest.players.roe?.combate?.roe) {
+      this.coelhoRoe = [];
+      for (let i = 0; i < 9; i++) {
+        tarefas.push(carregarImagem(`assets/sprites/roe/coelho_${i}.png`).then(({ ok, img }) => {
+          if (ok) this.coelhoRoe[i] = img;
+        }));
+      }
+    }
     tarefas.push(carregarImagem("menu.png").then(({ ok, img }) => {
       this.capaMenu = ok ? img : null;
     }));
-    const artesHistoria = ["janela.jpg", "quarto.jpg", "rua.jpg", "mansao.jpg", "efeitos.png"];
-    for (const id of ["p1", "p2", "p3"]) {
-      for (let i = 0; i < 4; i++) artesHistoria.push(`${id}-${i}.png`);
-    }
-    for (const arquivo of artesHistoria) {
-      tarefas.push(carregarImagem(`assets/historia/${arquivo}`).then(({ ok, img }) => {
-        if (ok) this.artesHistoria[arquivo.split(".")[0]] = img;
-      }));
-    }
+    tarefas.push(carregarImagem("assets/historia/quarto.jpg").then(({ ok, img }) => {
+      if (ok) this.fundoSelecaoMapa = img;
+    }));
 
     // Retratos para a seleção de personagem. O ARQUIVO vem do manifest
     // (players.<p>.retrato), ficando em assets/retratos/. Se o campo faltar ou
@@ -149,12 +183,14 @@ class Recursos {
           const nome = meta.poses ? `pose_${meta.poses[i]}` : `${nomeAnim}_${i}`;
           const caminho = `assets/sprites/${pastaSprites}/${nome}.png`;
           if (!imagens.has(caminho)) imagens.set(caminho, carregarImagem(caminho));
-          tarefas.push(
-            imagens.get(caminho).then((res) => {
-              if (!res.ok) this.faltando++;
-              registro.frames[i] = res;
-            }),
-          );
+          const posePar = meta.posesPar?.[i];
+          const caminhoPar = posePar == null ? null : "assets/sprites/" + pastaSprites + "/par_" + posePar + ".png";
+          if (caminhoPar && !imagens.has(caminhoPar)) imagens.set(caminhoPar, carregarImagem(caminhoPar));
+          tarefas.push(Promise.all([imagens.get(caminho), imagens.get(caminhoPar)]).then(([res, par]) => {
+            const frame = par ? { ...res, par: par.img, ok: res.ok && par.ok } : res;
+            if (!frame.ok) this.faltando++;
+            registro.frames[i] = frame;
+          }));
         }
       }
     }

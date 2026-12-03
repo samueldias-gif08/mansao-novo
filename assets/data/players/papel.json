@@ -1,0 +1,222 @@
+{
+  "nome": "PAPEL",
+  "retrato": "papel-retrato.png",
+  "ficha": {
+    "estilo": "Indefinido",
+    "lore": [
+      "Manipulação de papel e controle de campo.",
+      "Escultura de origami que ganhou vida."
+    ],
+    "atributos": {
+      "forca": 3.5,
+      "velocidade": 4.75,
+      "defesa": 4.5,
+      "especial": 4.75
+    },
+    "dificuldade": 4
+  },
+  "combate": {
+    "papel": true,
+    "vida": 82,
+    "velocidade": 1.13,
+    "caminhada": 0.27,
+    "impulsoPulo": 1.07,
+    "controleAereo": 1.1,
+    "avancoAgarrar": 133,
+    "maxCombo": 1,
+    "repousoBracos": 3.3,
+    "hurtboxes": {
+      "normal": [
+        53,
+        190
+      ],
+      "baixa": [
+        64,
+        118
+      ]
+    },
+    "chutes": [
+      "kick"
+    ],
+    "chuteAvanco": "kick_front",
+    "fraseVitoria": "Até o papel pode superar a força bruta.",
+    "projetil": {
+      "fireball": {
+        "nome": "Lâmina de Origami",
+        "forma": "papel",
+        "dano": 7,
+        "vel": 665,
+        "raio": 12,
+        "origem": [
+          46,
+          -125
+        ],
+        "tempoVida": 1.35,
+        "knockback": 124,
+        "cor": "#dce1ed"
+      },
+      "selo_papel": {
+        "nome": "Prisão de Origami",
+        "forma": "papel",
+        "dano": 0,
+        "vel": 570,
+        "raio": 18,
+        "origem": [
+          43,
+          -117
+        ],
+        "tempoVida": 0.85,
+        "knockback": 0,
+        "cor": "#e9ecf6"
+      },
+      "bola_papel": {
+        "nome": "Rajada de Papel",
+        "forma": "papel",
+        "dano": 0,
+        "vel": 585,
+        "raio": 12,
+        "origem": [
+          44,
+          -117
+        ],
+        "tempoVida": 1.48,
+        "knockback": 19,
+        "cor": "#e0e7f2"
+      }
+    }
+  },
+  "animacoes": {
+    "entry": {"frames": 12, "fps": 12, "loop": false, "poses": [25, 25, 25, 25, 26, 25, 0, 25, 26, 27, 27, 1]},
+    "idle": {"frames": 8, "fps": 14, "loop": true, "poses": [27, 27, 26, 26, 27, 1, 1, 27]},
+    "idle_arms": {"frames": 10, "fps": 10, "loop": true, "poses": [1, 25, 25, 0, 25, 25, 25, 23, 25, 25]},
+    "walk": {"frames": 6, "fps": 14, "loop": true, "poses": [3, 3, 1, 2, 2, 1]},
+    "walk_forward": {"frames": 6, "fps": 14, "loop": true, "poses": [2, 2, 1, 3, 3, 1]},
+    "run": {"frames": 8, "fps": 19, "loop": true, "poses": [29, 29, 30, 30, 31, 31, 32, 4]},
+    "jump": {"frames": 4, "fps": 18, "loop": false, "poses": [7, 17, 5, 5]},
+    "fall": {"frames": 3, "fps": 16, "loop": false, "poses": [5, 6, 6]},
+    "land": {"frames": 5, "fps": 20, "loop": false, "poses": [6, 7, 7, 8, 1]},
+    "crouch": {"frames": 4, "fps": 18, "loop": false, "poses": [1, 7, 8, 8]},
+    "block": {"frames": 3, "fps": 22, "loop": false, "poses": [27, 28, 28]},
+    "block_low": {"frames": 3, "fps": 22, "loop": false, "poses": [7, 8, 8]},
+    "kick": {
+      "frames": 9,
+      "fps": 30,
+      "loop": false,
+      "poses": [
+        1,
+        17,
+        17,
+        16,
+        16,
+        16,
+        17,
+        1,
+        1
+      ]
+    },
+    "kick_front": {
+      "frames": 9,
+      "fps": 30,
+      "loop": false,
+      "poses": [
+        1,
+        17,
+        17,
+        13,
+        13,
+        13,
+        17,
+        1,
+        1
+      ]
+    },
+    "kick_side": {
+      "frames": 9,
+      "fps": 30,
+      "loop": false,
+      "poses": [
+        1,
+        17,
+        17,
+        15,
+        15,
+        15,
+        17,
+        1,
+        1
+      ]
+    },
+    "kick_mid": {
+      "frames": 9,
+      "fps": 30,
+      "loop": false,
+      "poses": [
+        1,
+        7,
+        8,
+        14,
+        14,
+        14,
+        8,
+        7,
+        1
+      ]
+    },
+    "kick_jump": {
+      "frames": 9,
+      "fps": 30,
+      "loop": false,
+      "poses": [
+        5,
+        17,
+        17,
+        13,
+        13,
+        13,
+        6,
+        6,
+        5
+      ]
+    },
+    "grab": {"frames": 15, "fps": 24, "loop": false, "poses": [1, 1, 18, 18, 18, 18, 18, 19, 19, 19, 19, 19, 7, 1, 1]},
+    "fireball": {
+      "frames": 13,
+      "fps": 30,
+      "loop": false,
+      "poses": [
+        27,
+        10,
+        10,
+        33,
+        33,
+        35,
+        35,
+        35,
+        12,
+        12,
+        10,
+        27,
+        27
+      ]
+    },
+    "prisao_papel": {"frames": 17, "fps": 30, "loop": false, "poses": [27, 26, 11, 11, 33, 33, 10, 10, 35, 35, 35, 12, 10, 10, 26, 27, 27]},
+    "rajada_papel": {"frames": 27, "fps": 30, "loop": false, "poses": [27, 11, 33, 33, 33, 34, 34, 34, 34, 34, 35, 35, 10, 10, 35, 35, 10, 10, 35, 35, 10, 35, 35, 12, 1, 27, 27]},
+    "fortaleza_papel": {"frames": 18, "fps": 24, "loop": false, "poses": [27, 27, 33, 33, 33, 34, 34, 34, 34, 34, 10, 28, 28, 28, 9, 9, 1, 27]},
+    "hit": {"frames": 5, "fps": 20, "loop": false, "poses": [20, 20, 20, 8, 1]},
+    "knockdown": {"frames": 4, "fps": 18, "loop": false, "poses": [20, 20, 21, 21]},
+    "getup": {"frames": 7, "fps": 20, "loop": false, "poses": [21, 22, 22, 8, 8, 1, 1]},
+    "ko": {"frames": 4, "fps": 18, "loop": false, "poses": [20, 20, 24, 21]},
+    "defeat": {"frames": 8, "fps": 12, "loop": false, "poses": [20, 20, 7, 22, 24, 24, 24, 24]},
+    "victory": {"frames": 12, "fps": 12, "loop": false, "poses": [27, 27, 26, 25, 23, 36, 36, 36, 36, 36, 36, 36]},
+    "throw_tech": {"frames": 4, "fps": 20, "loop": false, "poses": [18, 20, 9, 1]}
+  },
+  "golpes": {
+    "kick": {"startup": 6, "ativo": 6, "recovery": 12, "dano": 8, "knockback": 131, "alcance": [11, 98], "altura": [-153, -78], "tipo_altura": "alto", "corImpacto": "#e3e9f4"},
+    "kick_front": {"startup": 6, "ativo": 6, "recovery": 11, "dano": 8, "knockback": 141, "alcance": [14, 109], "altura": [-150, -83], "tipo_altura": "medio", "corImpacto": "#e3e9f4"},
+    "kick_side": {"startup": 6, "ativo": 6, "recovery": 14, "dano": 9, "knockback": 149, "alcance": [15, 118], "altura": [-147, -76], "tipo_altura": "medio", "corImpacto": "#e3e9f4"},
+    "kick_mid": {"startup": 6, "ativo": 6, "recovery": 13, "dano": 7, "knockback": 116, "alcance": [13, 120], "altura": [-57, -8], "tipo_altura": "baixo", "corImpacto": "#e3e9f4"},
+    "kick_jump": {"startup": 6, "ativo": 6, "recovery": 12, "dano": 8, "knockback": 131, "alcance": [13, 104], "altura": [-145, -76], "tipo_altura": "medio", "corImpacto": "#e3e9f4"},
+    "fireball": {"startup": 10, "ativo": 8, "recovery": 0, "dano": 7, "knockback": 124, "alcance": [0, 0], "altura": [0, 0], "tipo_altura": "medio"},
+    "agarra": {"startup": 5, "ativo": 7, "recovery": 14, "dano": 11, "knockback": 164, "alcance": [10, 78], "altura": [-144, -36], "tipo_altura": "medio", "alvoNoChao": true, "captura": 0.29, "projecao": true, "ignoraBloqueio": true, "derruba": true, "corImpacto": "#e3e9f4"}
+  }
+}

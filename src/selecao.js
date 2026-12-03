@@ -16,8 +16,8 @@ function colideAABB(a, b) {
 const TELAS = {
   APRESENTA: "apresenta", // intro do estúdio — antes do menu inicial
   START: "start",
-  HISTORIA: "historia",
   MODO: "modo",
+  ONLINE: "online",
   DIFICULDADE: "dificuldade",
   SELECT: "select", // seleção de PERSONAGEM
   MAPA: "mapa", // seleção de ESTÁGIO (NOVO)

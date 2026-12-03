@@ -163,6 +163,7 @@ async function iniciar() {
 
   // ---- Inicia o jogo (instâncias de áudio pré-carregadas passadas direto) ----
   const jogo = new Jogo(canvas, recursos, catalogo, musica, somUI);
+  ModoOnline.restaurarPreferencias(jogo);
   jogo.rodar();
 }
 

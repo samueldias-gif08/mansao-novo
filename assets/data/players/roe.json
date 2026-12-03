@@ -1,0 +1,335 @@
+{
+  "nome": "ROE",
+  "retrato": "roe-retrato.png",
+  "ficha": {
+    "estilo": "Kickboxing",
+    "lore": [
+      "Energia musical e invocação espiritual.",
+      "Rockeira sobrenatural que pressiona com socos, chutes e acordes."
+    ],
+    "atributos": {
+      "forca": 4.25,
+      "velocidade": 4.5,
+      "defesa": 3.5,
+      "especial": 4.75
+    },
+    "dificuldade": 4
+  },
+  "combate": {
+    "vida": 85,
+    "escalaSprite": 1.06,
+    "velocidade": 1.08,
+    "impulsoPulo": 1.06,
+    "caminhada": 0.26,
+    "entradaAndando": 0.38,
+    "hurtboxes": {
+      "normal": [
+        57,
+        180
+      ],
+      "baixa": [
+        66,
+        112
+      ]
+    },
+    "socoTriplo": true,
+    "avancoAgarrar": 145,
+    "maxCombo": 2,
+    "chutes": [
+      "kick"
+    ],
+    "chuteAvanco": "kick_front",
+    "chuteCombo": "kick_high",
+    "fraseVitoria": "O último acorde é sempre meu!",
+    "roe": {
+      "coelho": {
+        "tempo": 0.33,
+        "recarga": 10,
+        "duracao": 6,
+        "velocidade": 315,
+        "aceleracao": 1180,
+        "dano": 8
+      },
+      "solo": {
+        "recarga": 8,
+        "tempos": [
+          0.35,
+          0.65
+        ]
+      },
+      "esquiva": {
+        "janela": 0.24,
+        "vel": 535,
+        "duracao": 0.155,
+        "distancia": 80,
+        "cooldownMs": 750
+      }
+    },
+    "projetil": {
+      "fireball": {
+        "nome": "Nota Espectral",
+        "forma": "nota-espectral",
+        "dano": 7,
+        "vel": 680,
+        "cor": "#66f7ad",
+        "raio": 11,
+        "origem": [
+          29,
+          -108
+        ],
+        "tempoVida": 1.3
+      },
+      "roe_raio1": {
+        "forma": "laser",
+        "dano": 8,
+        "vel": 0,
+        "raio": 12,
+        "alcance": 330,
+        "cor": "#39e8a3",
+        "origem": [
+          29,
+          -108
+        ],
+        "tempoVida": 0.8,
+        "knockback": 75,
+        "propagacao": 600,
+        "rastro": 152
+      },
+      "roe_raio2": {
+        "forma": "laser",
+        "dano": 12,
+        "vel": 0,
+        "raio": 17,
+        "alcance": 385,
+        "cor": "#f04468",
+        "origem": [
+          29,
+          -108
+        ],
+        "tempoVida": 0.99,
+        "knockback": 205,
+        "propagacao": 580,
+        "rastro": 190
+      }
+    }
+  },
+  "animacoes": {
+    "entry": {"frames": 13, "fps": 14, "loop": false, "poses": [2, 18, 19, 20, 21, 30, 0, 31, 46, 31, 0, 16, 1]},
+    "idle": {"frames": 8, "fps": 12, "loop": true, "poses": [1, 1, 16, 16, 1, 1, 17, 17]},
+    "walk_forward": {"frames": 7, "fps": 14, "loop": true, "poses": [2, 18, 19, 45, 20, 21, 22]},
+    "walk": {"frames": 7, "fps": 14, "loop": true, "poses": [22, 21, 20, 45, 19, 18, 2]},
+    "run": {"frames": 6, "fps": 18, "loop": true, "poses": [3, 23, 24, 25, 26, 27]},
+    "jump": {"frames": 4, "fps": 18, "loop": false, "poses": [5, 4, 4, 4]},
+    "fall": {"frames": 4, "fps": 18, "loop": false, "poses": [4, 28, 28, 28]},
+    "land": {"frames": 4, "fps": 22, "loop": false, "poses": [28, 5, 5, 1]},
+    "crouch": {"frames": 4, "fps": 18, "loop": false, "poses": [1, 29, 5, 5]},
+    "block": {"frames": 3, "fps": 20, "loop": false, "poses": [1, 16, 44]},
+    "block_low": {"frames": 3, "fps": 20, "loop": false, "poses": [5, 29, 29]},
+    "punch_triple": {"frames": 17, "fps": 30, "loop": false, "poses": [16, 32, 6, 6, 40, 41, 7, 7, 33, 34, 34, 8, 8, 42, 16, 1, 1]},
+    "kick": {"frames": 8, "fps": 24, "loop": false, "poses": [1, 29, 36, 9, 9, 38, 16, 1]},
+    "kick_high": {"frames": 8, "fps": 24, "loop": false, "poses": [1, 29, 36, 9, 9, 9, 38, 1]},
+    "kick_front": {"frames": 8, "fps": 24, "loop": false, "poses": [1, 29, 36, 10, 10, 38, 16, 1]},
+    "kick_side": {"frames": 8, "fps": 24, "loop": false, "poses": [1, 29, 38, 11, 11, 38, 16, 1]},
+    "kick_mid": {"frames": 7, "fps": 24, "loop": false, "poses": [5, 29, 37, 37, 29, 5, 1]},
+    "kick_jump": {"frames": 7, "fps": 24, "loop": false, "poses": [4, 36, 10, 10, 38, 28, 1]},
+    "grab": {"frames": 14, "fps": 24, "loop": false, "poses": [1, 2, 43, 12, 12, 35, 42, 36, 10, 10, 38, 4, 16, 1]},
+    "fireball": {"frames": 9, "fps": 24, "loop": false, "poses": [1, 30, 0, 0, 31, 31, 0, 30, 1]},
+    "special": {"frames": 16, "fps": 25, "loop": false, "poses": [1, 30, 0, 0, 0, 0, 0, 0, 31, 31, 0, 0, 0, 0, 30, 1]},
+    "solo": {"frames": 23, "fps": 25, "loop": false, "poses": [1, 30, 0, 0, 0, 31, 30, 30, 31, 31, 0, 0, 31, 0, 30, 30, 46, 46, 31, 0, 0, 30, 1]},
+    "hit": {"frames": 5, "fps": 24, "loop": false, "poses": [13, 13, 13, 16, 1]},
+    "knockdown": {"frames": 4, "fps": 16, "loop": false, "poses": [13, 15, 14, 14]},
+    "getup": {"frames": 7, "fps": 20, "loop": false, "poses": [14, 15, 15, 5, 29, 16, 1]},
+    "ko": {"frames": 4, "fps": 16, "loop": false, "poses": [13, 15, 14, 14]},
+    "defeat": {"frames": 7, "fps": 15, "loop": false, "poses": [13, 13, 5, 15, 15, 15, 15]},
+    "victory": {"frames": 16, "fps": 14, "loop": false, "poses": [1, 30, 0, 0, 31, 0, 31, 0, 46, 31, 46, 31, 46, 47, 47, 47]},
+    "backdash": {"frames": 4, "fps": 25, "loop": false, "poses": [16, 39, 39, 17]}
+  },
+  "golpes": {
+    "punch_triple": {
+      "recovery": 13,
+      "cancelavel": true,
+      "impactos": [
+        {
+          "startup": 4,
+          "ativo": 4,
+          "recovery": 0,
+          "dano": 4,
+          "knockback": 22,
+          "alcance": [
+            8,
+            92
+          ],
+          "altura": [
+            -156,
+            -99
+          ],
+          "tipo_altura": "medio"
+        },
+        {
+          "startup": 12,
+          "ativo": 4,
+          "recovery": 0,
+          "dano": 5,
+          "knockback": 28,
+          "alcance": [
+            10,
+            102
+          ],
+          "altura": [
+            -157,
+            -95
+          ],
+          "tipo_altura": "medio"
+        },
+        {
+          "startup": 22,
+          "ativo": 5,
+          "recovery": 0,
+          "dano": 8,
+          "knockback": 112,
+          "alcance": [
+            11,
+            107
+          ],
+          "altura": [
+            -153,
+            -86
+          ],
+          "tipo_altura": "medio",
+          "cancelavel": true
+        }
+      ]
+    },
+    "kick": {
+      "startup": 7,
+      "ativo": 5,
+      "recovery": 13,
+      "dano": 10,
+      "knockback": 155,
+      "alcance": [
+        13,
+        130
+      ],
+      "altura": [
+        -153,
+        -88
+      ],
+      "tipo_altura": "alto"
+    },
+    "kick_high": {
+      "startup": 7,
+      "ativo": 6,
+      "recovery": 16,
+      "dano": 12,
+      "knockback": 190,
+      "alcance": [
+        15,
+        134
+      ],
+      "altura": [
+        -170,
+        -109
+      ],
+      "tipo_altura": "alto"
+    },
+    "kick_front": {
+      "startup": 7,
+      "ativo": 5,
+      "recovery": 11,
+      "dano": 9,
+      "knockback": 166,
+      "alcance": [
+        16,
+        130
+      ],
+      "altura": [
+        -118,
+        -59
+      ],
+      "tipo_altura": "medio"
+    },
+    "kick_side": {
+      "startup": 8,
+      "ativo": 5,
+      "recovery": 13,
+      "dano": 10,
+      "knockback": 175,
+      "alcance": [
+        17,
+        137
+      ],
+      "altura": [
+        -106,
+        -49
+      ],
+      "tipo_altura": "medio"
+    },
+    "kick_mid": {
+      "startup": 5,
+      "ativo": 5,
+      "recovery": 12,
+      "dano": 7,
+      "knockback": 115,
+      "alcance": [
+        11,
+        121
+      ],
+      "altura": [
+        -58,
+        -13
+      ],
+      "tipo_altura": "baixo"
+    },
+    "kick_jump": {
+      "startup": 6,
+      "ativo": 5,
+      "recovery": 13,
+      "dano": 9,
+      "knockback": 145,
+      "alcance": [
+        12,
+        124
+      ],
+      "altura": [
+        -89,
+        -26
+      ],
+      "tipo_altura": "medio"
+    },
+    "fireball": {
+      "startup": 10,
+      "ativo": 5,
+      "recovery": 0,
+      "dano": 7,
+      "knockback": 150,
+      "alcance": [
+        10,
+        65
+      ],
+      "altura": [
+        -130,
+        -92
+      ]
+    },
+    "agarra": {
+      "startup": 5,
+      "ativo": 6,
+      "recovery": 12,
+      "dano": 13,
+      "knockback": 215,
+      "alcance": [
+        12,
+        83
+      ],
+      "altura": [
+        -140,
+        -30
+      ],
+      "alvoNoChao": true,
+      "captura": 0.28,
+      "ignoraBloqueio": true,
+      "derruba": true,
+      "corImpacto": "#f1c777"
+    }
+  }
+}

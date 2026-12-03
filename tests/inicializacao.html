@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<title>Teste da inicialização de Mansão Fight</title>
+<pre id="resultado">Executando…</pre>
+<script>
+  const resultado = document.querySelector("#resultado");
+  const limite = setTimeout(() => {
+    resultado.textContent = "FALHOU: o menu não abriu.";
+  }, 15000);
+
+  window.registrarInicializacao = (erro) => {
+    clearTimeout(limite);
+    resultado.textContent = erro ? "FALHOU: " + erro : "PASSOU: o jogo carregou e chegou ao menu.";
+  };
+
+  async function testar() {
+    const resposta = await fetch("../index.html");
+    if (!resposta.ok) throw new Error("index.html indisponível");
+    const fonte = await resposta.text();
+    const iframe = document.createElement("iframe");
+    iframe.width = 960;
+    iframe.height = 540;
+    iframe.srcdoc = fonte
+      .replace("<head>", '<head><base href="../">')
+      .replace('<script src="src/main.js"><\/script>', `
+        <script>
+          window.addEventListener("error", (e) => parent.registrarInicializacao(e.message));
+          window.addEventListener("unhandledrejection", (e) => parent.registrarInicializacao(e.reason));
+          // O Chrome headless pode suspender os quadros de um iframe em segundo plano.
+          window.requestAnimationFrame = (callback) => setTimeout(() => callback(performance.now()), 16);
+          const desenhar = Jogo.prototype._desenhar;
+          Jogo.prototype._desenhar = function () {
+            desenhar.call(this);
+            if (this.tela === TELAS.START) {
+              Jogo.prototype._desenhar = desenhar;
+              parent.registrarInicializacao();
+            }
+          };
+        <\/script>
+        <script src="src/main.js"><\/script>
+      `);
+    document.body.append(iframe);
+  }
+  testar().catch(window.registrarInicializacao);
+</script>

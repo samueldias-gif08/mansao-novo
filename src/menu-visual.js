@@ -4,6 +4,7 @@ const OPCOES_MENU = [
   ["1 JOGADOR", "Enfrente a inteligência artificial"],
   ["2 JOGADORES", "Partida local entre dois jogadores"],
   ["CONFIGURAÇÕES", "Ajuste volume e outras opções"],
+  ["JOGAR ONLINE", "Convide um jogador por código"],
 ];
 
 const OPCOES_DIFICULDADE = [

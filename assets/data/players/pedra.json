@@ -1,0 +1,205 @@
+{
+  "nome": "PEDRA",
+  "retrato": "pedra-retrato.png",
+  "ficha": {
+    "estilo": "Indefinido",
+    "lore": [
+      "Manipulação de rochas e controle do terreno.",
+      "Uma escultura ancestral que despertou."
+    ],
+    "atributos": {
+      "forca": 4.75,
+      "velocidade": 3.25,
+      "defesa": 4.9,
+      "especial": 5
+    },
+    "dificuldade": 4
+  },
+  "combate": {
+    "pedra": true,
+    "vida": 100,
+    "velocidade": 0.84,
+    "caminhada": 0.38,
+    "impulsoPulo": 0.94,
+    "controleAereo": 0.88,
+    "avancoAgarrar": 118,
+    "maxCombo": 1,
+    "hurtboxes": {
+      "normal": [
+        68,
+        190
+      ],
+      "baixa": [
+        77,
+        127
+      ]
+    },
+    "chutes": [
+      "kick"
+    ],
+    "chuteAvanco": "kick_front",
+    "fraseVitoria": "Até as montanhas resistem ao tempo.",
+    "projetil": {
+      "fireball": {
+        "nome": "Fragmento Rochoso",
+        "forma": "fragmento-rochoso",
+        "dano": 10,
+        "vel": 475,
+        "raio": 15,
+        "origem": [
+          54,
+          -122
+        ],
+        "tempoVida": 1.7,
+        "knockback": 165,
+        "cor": "#9299a3"
+      }
+    }
+  },
+  "animacoes": {
+    "entry": {"frames": 14, "fps": 12, "loop": false, "poses": [25, 25, 25, 25, 26, 26, 26, 0, 33, 27, 28, 27, 28, 27]},
+    "idle": {"frames": 10, "fps": 12, "loop": true, "poses": [27, 27, 27, 28, 28, 28, 1, 1, 28, 27]},
+    "walk": {"frames": 6, "fps": 12, "loop": true, "poses": [3, 3, 1, 2, 2, 1]},
+    "walk_forward": {"frames": 6, "fps": 12, "loop": true, "poses": [2, 2, 1, 3, 3, 1]},
+    "run": {"frames": 8, "fps": 17, "loop": true, "poses": [29, 29, 30, 30, 31, 31, 32, 4]},
+    "jump": {"frames": 4, "fps": 18, "loop": false, "poses": [7, 17, 5, 5]},
+    "fall": {"frames": 3, "fps": 16, "loop": false, "poses": [5, 6, 6]},
+    "land": {"frames": 5, "fps": 20, "loop": false, "poses": [6, 7, 7, 8, 1]},
+    "crouch": {"frames": 4, "fps": 18, "loop": false, "poses": [1, 7, 8, 8]},
+    "block": {"frames": 3, "fps": 20, "loop": false, "poses": [1, 9, 9]},
+    "block_low": {"frames": 3, "fps": 20, "loop": false, "poses": [7, 8, 8]},
+    "kick": {
+      "frames": 12,
+      "fps": 30,
+      "loop": false,
+      "poses": [
+        1,
+        8,
+        17,
+        17,
+        17,
+        16,
+        16,
+        16,
+        16,
+        17,
+        8,
+        1
+      ]
+    },
+    "kick_front": {
+      "frames": 12,
+      "fps": 30,
+      "loop": false,
+      "poses": [
+        1,
+        8,
+        17,
+        17,
+        17,
+        13,
+        13,
+        13,
+        13,
+        17,
+        8,
+        1
+      ]
+    },
+    "kick_side": {
+      "frames": 12,
+      "fps": 30,
+      "loop": false,
+      "poses": [
+        1,
+        8,
+        17,
+        17,
+        17,
+        15,
+        15,
+        15,
+        15,
+        17,
+        8,
+        1
+      ]
+    },
+    "kick_mid": {
+      "frames": 11,
+      "fps": 30,
+      "loop": false,
+      "poses": [
+        1,
+        8,
+        8,
+        7,
+        14,
+        14,
+        14,
+        14,
+        7,
+        8,
+        1
+      ]
+    },
+    "kick_jump": {
+      "frames": 10,
+      "fps": 30,
+      "loop": false,
+      "poses": [
+        5,
+        5,
+        17,
+        17,
+        13,
+        13,
+        13,
+        6,
+        6,
+        5
+      ]
+    },
+    "grab": {"frames": 16, "fps": 24, "loop": false, "poses": [1, 1, 18, 18, 18, 18, 18, 19, 19, 19, 19, 19, 10, 7, 8, 1]},
+    "fireball": {
+      "frames": 14,
+      "fps": 30,
+      "loop": false,
+      "poses": [
+        1,
+        8,
+        10,
+        10,
+        10,
+        1,
+        12,
+        12,
+        12,
+        12,
+        12,
+        1,
+        1,
+        1
+      ]
+    },
+    "muralha": {"frames": 15, "fps": 24, "loop": false, "poses": [27, 28, 8, 7, 10, 10, 10, 36, 36, 36, 7, 8, 28, 27, 27]},
+    "meteoro": {"frames": 20, "fps": 24, "loop": false, "poses": [27, 28, 33, 33, 34, 34, 34, 35, 35, 35, 35, 35, 35, 11, 35, 35, 34, 33, 28, 27]},
+    "ascensao": {"frames": 16, "fps": 24, "loop": false, "poses": [27, 8, 8, 10, 10, 10, 36, 36, 36, 12, 12, 7, 8, 28, 27, 27]},
+    "hit": {"frames": 5, "fps": 20, "loop": false, "poses": [20, 20, 20, 8, 1]},
+    "knockdown": {"frames": 4, "fps": 18, "loop": false, "poses": [20, 20, 21, 21]},
+    "getup": {"frames": 7, "fps": 20, "loop": false, "poses": [21, 22, 22, 10, 8, 1, 1]},
+    "ko": {"frames": 4, "fps": 18, "loop": false, "poses": [20, 20, 24, 21]},
+    "defeat": {"frames": 8, "fps": 12, "loop": false, "poses": [20, 20, 7, 22, 24, 24, 24, 24]},
+    "victory": {"frames": 12, "fps": 12, "loop": false, "poses": [27, 28, 0, 26, 23, 23, 23, 23, 23, 23, 23, 23]},
+    "throw_tech": {"frames": 4, "fps": 20, "loop": false, "poses": [18, 20, 9, 1]}
+  },
+  "golpes": {
+    "kick": {"startup": 10, "ativo": 7, "recovery": 16, "dano": 13, "knockback": 178, "alcance": [11, 108], "altura": [-155, -82], "tipo_altura": "alto", "corImpacto": "#aeb3bd"},
+    "kick_front": {"startup": 10, "ativo": 7, "recovery": 15, "dano": 12, "knockback": 192, "alcance": [14, 118], "altura": [-158, -84], "tipo_altura": "medio", "corImpacto": "#aeb3bd"},
+    "kick_side": {"startup": 10, "ativo": 7, "recovery": 18, "dano": 14, "knockback": 207, "alcance": [13, 130], "altura": [-153, -78], "tipo_altura": "medio", "corImpacto": "#aeb3bd"},
+    "kick_mid": {"startup": 8, "ativo": 7, "recovery": 17, "dano": 9, "knockback": 147, "alcance": [13, 129], "altura": [-54, -8], "tipo_altura": "baixo", "corImpacto": "#aeb3bd"},
+    "kick_jump": {"startup": 8, "ativo": 6, "recovery": 14, "dano": 11, "knockback": 160, "alcance": [13, 117], "altura": [-151, -71], "tipo_altura": "medio", "corImpacto": "#aeb3bd"},
+    "fireball": {"startup": 12, "ativo": 8, "recovery": 0, "dano": 10, "knockback": 165, "alcance": [0, 0], "altura": [0, 0], "tipo_altura": "medio"},
+    "agarra": {"startup": 6, "ativo": 7, "recovery": 18, "dano": 15, "knockback": 210, "alcance": [10, 87], "altura": [-153, -36], "tipo_altura": "medio", "alvoNoChao": true, "captura": 0.35, "projecao": true, "ignoraBloqueio": true, "derruba": true, "corImpacto": "#aeb3bd"}
+  }
+}

@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<base href="/">
+<title>Teste de integração de Loraine</title>
+<div id="palco">
+  <aside class="painel-combate--p1" hidden><dl></dl></aside>
+  <canvas width="960" height="540"></canvas>
+  <aside class="painel-combate--p2" hidden><dl></dl></aside>
+</div>
+<pre id="resultado">Executando…</pre>
+<script src="src/config.js"></script>
+<script src="src/constantes.js"></script>
+<script src="src/recursos.js"></script>
+<script src="src/animator.js"></script>
+<script src="src/controles.js"></script>
+<script src="src/particulas.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/projetil.js"></script>
+<script src="src/loraine.js"></script>
+<script src="src/fighter.js"></script>
+<script src="src/selecao.js"></script>
+<script src="src/selecao-visual.js"></script>
+<script src="src/paineis-combate.js"></script>
+<script src="src/jogo.js"></script>
+<script>
+"use strict";
+
+async function testar() {
+  function exigir(condicao, mensagem) {
+    if (!condicao) throw new Error(mensagem);
+  }
+  const recursos = new Recursos(await carregarManifest());
+  await recursos.precarregar();
+  exigir(recursos.artesSelecao.loraine.principal && recursos.artesSelecao.loraine.retrato, "Artes da seleção");
+  for (const [anim, { meta }] of Object.entries(recursos.dados.loraine)) {
+    exigir(meta.frames === meta.framesReais, "Quadros faltando em " + anim);
+  }
+
+  const canvas = document.querySelector("canvas");
+  const jogo = new Jogo(canvas, recursos, null);
+  const indice = PERSONAGENS.indexOf("loraine");
+  const celula = SELECT_CELULAS.findIndex(({ pers }) => pers === "loraine");
+  exigir(indice >= 0 && celula >= 0, "Entrada na seleção");
+  jogo.modo = "2p";
+  jogo._iniciarSelect();
+  for (const slot of ["p1", "p2"]) {
+    jogo._alterarCursorSelect(slot, celula);
+    jogo._confirmarSelect(slot);
+    exigir(jogo.escolha[slot] === indice, slot + " confirma Loraine");
+  }
+  const selecaoVisual = new SelecaoVisual();
+  selecaoVisual.desenhar(jogo, canvas.getContext("2d"), performance.now());
+  jogo.paineisCombate = new PaineisCombate(document.querySelector("#palco"), jogo.entrada);
+
+  function preparar(slot, distancia = 75) {
+    jogo.entrada.limparPendentes();
+    jogo.entrada.pressionadas.clear();
+    jogo._criarLutadores();
+    jogo.projeteis.length = 0;
+    jogo.faseRound = "lutando";
+    jogo.p1.x = 700;
+    jogo.p2.x = 700 + distancia;
+    return [jogo[slot], jogo[slot === "p1" ? "p2" : "p1"]];
+  }
+  function quadros(total = 1) {
+    for (let i = 0; i < total; i++) {
+      jogo.p1.atualizar(1 / 60, true);
+      jogo.p2.atualizar(1 / 60, true);
+      jogo._resolverColisaoCorpos();
+      jogo._resolverThrowTech();
+      jogo._resolverGolpes();
+      jogo._atualizarProjeteis(1 / 60);
+      jogo.entrada.bordas.length = 0;
+    }
+  }
+  function tecla(codigo, pressionada) {
+    window.dispatchEvent(new KeyboardEvent(pressionada ? "keydown" : "keyup", { code: codigo }));
+  }
+  function apertar(codigo) {
+    tecla(codigo, true);
+    quadros();
+    tecla(codigo, false);
+  }
+
+  const teclas = {
+    p1: ["KeyA", "KeyD", "KeyW", "KeyS", "KeyF", "KeyG", "KeyH", "KeyC", "KeyV", "KeyR", "KeyT"],
+    p2: ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "KeyJ", "KeyK", "KeyL", "KeyN", "KeyM", "KeyP", "KeyY"],
+  };
+  for (const [slot, codigos] of Object.entries(teclas)) {
+    const [esquerda, direita, pulo, baixa, giro, chute, orbe, agarrar, queda, defender, luz] = codigos;
+    let [f, op] = preparar(slot, 325);
+    const painel = jogo.paineisCombate.rotulos[slot];
+    exigir(painel.soco.data === "Voo Circular" && painel.provoca.data === "Luz Absoluta", slot + " painel");
+    jogo.paineisCombate.atualizar(true, jogo.p1, jogo.p2);
+    exigir(jogo.paineisCombate.recargas[slot].provoca.textContent === "Pronto", slot + " recarga pronta");
+    for (const [codigo, lado] of [[esquerda, -1], [direita, 1]]) {
+      const x = f.x;
+      tecla(codigo, true);
+      quadros(20);
+      tecla(codigo, false);
+      exigir((f.x - x) * lado > 0, slot + " movimento " + codigo);
+    }
+    apertar(pulo);
+    exigir(f.anim.anim === "jump" && f.y < CHAO_Y, slot + " salto");
+    quadros(33);
+    exigir(f.anim.anim === "fall" && f.y < CHAO_Y - 120, slot + " queda");
+    quadros(45);
+    exigir(f.noChao && f.podeAgir(), slot + " recuperação do salto");
+    apertar(baixa);
+    exigir(f.estado === ESTADOS.CROUCH, slot + " agachamento");
+    apertar(defender);
+    exigir(f.estado === ESTADOS.BLOCK, slot + " guarda");
+
+    [f, op] = preparar(slot, 145);
+    apertar(giro);
+    const sinal = slot === "p1" ? 1 : -1;
+    exigir(f.y < CHAO_Y && f.vx * sinal > 0, slot + " voo e espelhamento");
+    quadros(13);
+    exigir(op.hp < 84, slot + " dano do voo circular");
+    const contexto = canvas.getContext("2d");
+    const desenharImagem = contexto.drawImage;
+    let escalaSprite;
+    contexto.drawImage = function (imagem, ...args) {
+      if (imagem === recursos.frame("loraine", f.anim.anim, f.anim.frame).img) {
+        escalaSprite = this.getTransform().a;
+      }
+      desenharImagem.call(this, imagem, ...args);
+    };
+    try {
+      f.desenhar(contexto, false);
+    } finally {
+      contexto.drawImage = desenharImagem;
+    }
+    exigir(escalaSprite === sinal, slot + " espelhamento do sprite no Canvas");
+    apertar(queda);
+    exigir(f.golpeAtual === "queda_celestial" && !f.noChao, slot + " combo aéreo");
+
+    [f, op] = preparar(slot);
+    apertar(chute);
+    tecla(teclas[op.slot][9], true);
+    quadros(12);
+    exigir(op.hp === 83 && op.estado === ESTADOS.BLOCK, slot + " chute bloqueado");
+    tecla(teclas[op.slot][9], false);
+    [f, op] = preparar(slot);
+    apertar(chute);
+    quadros(12);
+    exigir(op.hp === 75, slot + " chute imperial");
+
+    [f, op] = preparar(slot, 240);
+    apertar(orbe);
+    quadros(12);
+    exigir(jogo.projeteis.some((item) => item.tipo === "fireball" && item.vx * sinal > 0), slot + " orbe");
+    quadros(34);
+    exigir(op.hp === 76, slot + " dano do orbe");
+
+    [f, op] = preparar(slot);
+    apertar(agarrar);
+    quadros(11);
+    exigir(f.captura && op.estado === ESTADOS.CAPTURED && op.y < CHAO_Y, slot + " captura sincronizada");
+    quadros(24);
+    exigir(!f.captura && op.hp === 72 && op.estado === ESTADOS.KNOCKDOWN, slot + " arremesso");
+    quadros(85);
+    exigir(op.podeAgir(), slot + " recuperação da derrubada");
+
+    [f, op] = preparar(slot);
+    apertar(queda);
+    quadros(8);
+    exigir(f.y < CHAO_Y && op.hp === 84, slot + " preparação da queda celestial");
+    quadros(15);
+    exigir(f.noChao && f.loraine.impacto && op.hp === 70, slot + " impacto no chão");
+    quadros(90);
+    exigir(!f.loraine.impacto && f.podeAgir(), slot + " fim do impacto");
+
+    [f, op] = preparar(slot, 340);
+    apertar(luz);
+    quadros(17);
+    exigir(jogo.projeteis.some((item) => item.tipo === "luz" && item.facing === sinal), slot + " luz");
+    jogo.paineisCombate.atualizar(true, jogo.p1, jogo.p2);
+    exigir(jogo.paineisCombate.recargas[slot].provoca.textContent !== "Pronto", slot + " painel em recarga");
+    quadros(30);
+    exigir(op.hp === 71, slot + " dano da luz");
+    apertar(luz);
+    exigir(f.golpeAtual !== "luz", slot + " recarga limita repetição");
+    quadros(180);
+    exigir(f.loraine.recargaLuz === 0 && f.podeAgir(), slot + " fim da recarga");
+  }
+  jogo.paineisCombate.definirLutador("p1", {});
+  exigir(jogo.paineisCombate.rotulos.p1.soco.data === "Soco" &&
+    jogo.paineisCombate.rotulos.p1.chute.data === "Chute", "Painel volta ao elenco padrão");
+
+  const [f, op] = preparar("p1");
+  f.irPara(ESTADOS.ENTRY, true);
+  f.atualizar(1 / 60, false);
+  exigir(f.anim.anim === "entry" && f.x < f.origemEntrada, "Entrada na arena");
+  quadros(65);
+  op.hp = 7;
+  apertar("KeyG");
+  quadros(12);
+  exigir(jogo.faseRound === "fim" && f.anim.anim === "victory" &&
+    op.anim.anim === "defeat", "Vitória e derrota após KO");
+  return "OK — seleção, sprites, comandos dos dois slots, dano, guarda, recargas, entrada e fim do round";
+}
+
+testar().then((mensagem) => {
+  document.querySelector("#resultado").textContent = mensagem;
+}).catch((erro) => {
+  document.querySelector("#resultado").textContent = "FALHA — " + erro.stack;
+});
+</script>

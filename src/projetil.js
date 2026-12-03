@@ -23,9 +23,12 @@ class Projetil {
     this.dono = dono;
     this.tipo = tipo;
     this.dano = cfg.dano;
+    this.knockback = cfg.knockback;
     this.cor = cfg.cor;
     this.forma = cfg.forma;
     this.alcance = cfg.alcance;
+    this.propagacao = cfg.propagacao;
+    this.comprimentoRastro = cfg.rastro;
     this.facing = dono.facing;
 
     // Velocidade horizontal: "vx" (arco) tem prioridade; senão usa "vel" (reta).
@@ -51,11 +54,19 @@ class Projetil {
   }
 
   atualizar(dt) {
+    if (this.propagacao && [ESTADOS.HIT, ESTADOS.KNOCKDOWN, ESTADOS.CAPTURED, ESTADOS.KO].includes(this.dono.estado)) {
+      this.vivo = false;
+      return;
+    }
     this.t += dt;
 
     // Integração da física: na reta, gravidade=0 e vy=0 (comportamento antigo
     // intacto). Na parábola, a gravidade acelera vy e o projétil curva o arco.
     if (this.gravidade) this.vy += this.gravidade * dt;
+    if (this.forma === "nota-espectral" || this.forma === "pulso-vital" || this.forma === "dualidade" || this.forma === "fragmento-rochoso" || this.forma === "papel" || this.forma === "arco-tesoura") {
+      this.xAnterior = this.x;
+      this.origemImpacto = this.x - this.facing * this.raio;
+    }
     this.x += this.vx * dt;
     this.y += this.vy * dt;
 
@@ -67,6 +78,7 @@ class Projetil {
         this.x - this.facing * this.raio,
         this.y,
         this.cor,
+        this.dono.combateNevoa || this.dono.richard || this.dono.swan || this.dono.pedra || this.dono.papel || this.dono.tesoura ? this.dono : undefined,
       );
       if (this.forma === "meia-lua")
         this.dono.jogo.particulas.folhas(this.x - this.facing * this.raio, this.y, 1, 55);
@@ -81,6 +93,12 @@ class Projetil {
   }
 
   caixa() {
+    if (this.propagacao) {
+      const frente = Math.min(this.alcance, this.propagacao * this.t);
+      const cauda = Math.min(frente, Math.max(0, this.propagacao * this.t - this.comprimentoRastro));
+      return { x: this.x + (this.facing < 0 ? -frente : cauda), y: this.y - this.raio,
+        w: frente - cauda, h: this.raio * 2 };
+    }
     if (this.forma === "laser") {
       return {
         x: this.facing < 0 ? this.x - this.alcance : this.x,
@@ -88,6 +106,11 @@ class Projetil {
         w: this.alcance,
         h: this.raio * 2,
       };
+    }
+    if (this.forma === "nota-espectral" || this.forma === "pulso-vital" || this.forma === "dualidade" || this.forma === "fragmento-rochoso" || this.forma === "papel" || this.forma === "arco-tesoura") {
+      const anterior = this.xAnterior ?? this.x;
+      return { x: Math.min(anterior, this.x) - this.raio, y: this.y - this.raio,
+        w: Math.abs(this.x - anterior) + this.raio * 2, h: this.raio * 2 };
     }
     return {
       x: this.x - this.raio,
@@ -100,6 +123,46 @@ class Projetil {
   desenhar(ctx) {
     const pulso = 1 + Math.sin(this.t * 18) * 0.12;
     const r = this.raio * pulso;
+    if (this.forma === "papel") {
+      PapelCombate.desenharProjetil(ctx, this);
+      return;
+    }
+    if (this.forma === "fragmento-rochoso") {
+      PedraCombate.rocha(ctx, this.dono.recursos, "rocha", this.x, this.y, r * 2.55, r * 2.25, this.t * 8 * this.facing);
+      return;
+    }
+    if (this.forma === "dualidade") {
+      SwanCombate.desenharProjetil(ctx, this);
+      return;
+    }
+    if (this.forma === "pulso-vital") {
+      RichardCombate.desenharProjetil(ctx, this);
+      return;
+    }
+    if (this.forma === "espirito-carmesim") {
+      this.dono.combateNevoa.desenharProjetil(ctx, this);
+      return;
+    }
+    if (this.forma === "chama-espiritual") {
+      YoungFuCombate.chama(ctx, this.x, this.y, r, this.t, this.facing);
+      return;
+    }
+    if (this.forma === "nota-espectral") {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.shadowColor = this.cor;
+      ctx.shadowBlur = 13;
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.globalAlpha = 0.9 - i * 0.21;
+        ctx.strokeStyle = i === 0 ? "#ffe3a1" : this.cor;
+        ctx.beginPath();
+        ctx.ellipse(this.x - this.facing * i * 8, this.y, r * 0.58, r * (0.7 + i * 0.28), 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
     if (this.forma === "batida-grave") {
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
@@ -166,6 +229,42 @@ class Projetil {
       ctx.fillRect(this.x - r * 1.35, this.y - r * 1.35, r * 2.7, r * 2.7);
       return;
     }
+    if (this.propagacao) {
+      const { x, w } = this.caixa();
+      if (w < 1) return;
+      const t = Math.max(0, 1 - this.t / this.tempoVida);
+      ctx.save();
+      ctx.translate(x + (this.facing < 0 ? w : 0), this.y);
+      ctx.scale(this.facing, 1);
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = Math.min(1, t * 2.4);
+      const halo = ctx.createLinearGradient(0, 0, w, 0);
+      halo.addColorStop(0, "transparent");
+      halo.addColorStop(0.37, this.cor);
+      halo.addColorStop(0.93, "#effff0");
+      halo.addColorStop(1, "transparent");
+      ctx.fillStyle = halo;
+      ctx.shadowColor = this.cor;
+      ctx.shadowBlur = 18;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.bezierCurveTo(w * 0.2, -this.raio, w * 0.78, -this.raio, w, 0);
+      ctx.bezierCurveTo(w * 0.78, this.raio, w * 0.2, this.raio, 0, 0);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = this.tipo === "roe_raio2" ? "#ffdb92" : "#d5fff2";
+      ctx.lineWidth = 2;
+      for (let j = -1; j <= 1; j++) {
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        for (let i = 1; i <= 12; i++) {
+          ctx.lineTo(i * w / 13, j * Math.sin(i * 1.3 - this.t * 38) * this.raio * 0.62);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
     if (this.forma === "laser") {
       const { x, y, w, h } = this.caixa();
       ctx.save();
@@ -179,15 +278,16 @@ class Projetil {
       ctx.restore();
       return;
     }
-    if (this.forma === "meia-lua") {
+    if (this.forma === "meia-lua" || this.forma === "arco-tesoura") {
       ctx.save();
       ctx.translate(this.x, this.y);
       ctx.scale(this.facing, 1);
       ctx.globalCompositeOperation = "lighter";
       const luz = ctx.createLinearGradient(-r, 0, r, 0);
-      luz.addColorStop(0, "#168f6080");
+      const metal = this.forma === "arco-tesoura";
+      luz.addColorStop(0, metal ? "#9baac980" : "#168f6080");
       luz.addColorStop(0.6, this.cor);
-      luz.addColorStop(1, "#ceffe4");
+      luz.addColorStop(1, metal ? "#f0f7ff" : "#ceffe4");
       ctx.shadowColor = this.cor;
       ctx.shadowBlur = 15;
       ctx.fillStyle = luz;

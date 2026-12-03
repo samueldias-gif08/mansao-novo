@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<base href="/">
+<title>Princess Swan</title>
+<div id="palco">
+  <aside class="painel-combate--p1" hidden><dl></dl></aside>
+  <canvas width="960" height="540"></canvas>
+  <aside class="painel-combate--p2" hidden><dl></dl></aside>
+</div>
+<pre id="resultado">Executando…</pre>
+<script src="src/config.js"></script>
+<script src="src/constantes.js"></script>
+<script src="src/recursos.js"></script>
+<script src="src/animator.js"></script>
+<script src="src/controles.js"></script>
+<script src="src/particulas.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/projetil.js"></script>
+<script src="src/young-fu.js"></script>
+<script src="src/swan.js"></script>
+<script src="src/fighter.js"></script>
+<script src="src/selecao.js"></script>
+<script src="src/selecao-visual.js"></script>
+<script src="src/paineis-combate.js"></script>
+<script src="src/jogo.js"></script>
+<script>
+"use strict";
+async function testar() {
+  let total = 0;
+  function ok(condicao, mensagem) {
+    if (!condicao) throw new Error(mensagem);
+    total++;
+  }
+  const recursos = new Recursos(await carregarManifest());
+  await recursos.precarregar();
+  const arte = recursos.artesSelecao.swan;
+  ok(arte.principal.height >= 1080 && arte.retrato.width === arte.retrato.height, "Artes");
+  for (const [nome, { meta }] of Object.entries(recursos.dados.swan))
+    ok(meta.frames === meta.framesReais, "Sprites de " + nome);
+  const canvas = document.querySelector("canvas");
+  const ctx = canvas.getContext("2d");
+  const jogo = new Jogo(canvas, recursos, null);
+  jogo.modo = "2p";
+  jogo._iniciarSelect();
+  const indice = PERSONAGENS.indexOf("swan");
+  for (const slot of ["p1", "p2"]) {
+    jogo._alterarCursorSelect(slot, indice);
+    jogo._confirmarSelect(slot);
+    ok(jogo.escolha[slot] === indice, slot + " seleciona Swan");
+  }
+  new SelecaoVisual().desenhar(jogo, ctx, performance.now());
+
+  const dt = 1 / 60;
+  function simular(n, passo = dt) {
+    for (let i = 0; i < n; i++) {
+      jogo._atualizar(passo);
+      // Mede o tempo de simulacao da luta, excluindo o congelamento do impacto.
+      jogo.hitStop = 0;
+    }
+  }
+  function preparar(slot, distancia = 80) {
+    jogo._criarLutadores();
+    jogo._iniciarRound();
+    jogo.entrada.pressionadas.clear();
+    jogo.entrada.limparPendentes();
+    jogo.tela = TELAS.LUTA;
+    jogo.faseRound = "lutando";
+    jogo.p1.x = MUNDO_L / 2 - distancia / 2;
+    jogo.p2.x = MUNDO_L / 2 + distancia / 2;
+    for (const f of [jogo.p1, jogo.p2]) f.irPara(ESTADOS.IDLE, true);
+    return [jogo[slot], jogo[slot === "p1" ? "p2" : "p1"]];
+  }
+  function tecla(code, pressionada, repeat = false) {
+    window.dispatchEvent(new KeyboardEvent(pressionada ? "keydown" : "keyup", { code, repeat }));
+  }
+  function ativar(code) {
+    tecla(code, true);
+    simular(1);
+    tecla(code, false);
+  }
+
+  for (const [slot, lista] of Object.entries(TECLAS)) {
+    const { esquerda, direita, pula, agacha, soco, chute, projetil, agarra, especial, defende, provoca } = lista;
+    let [f, op] = preparar(slot, 570);
+    for (const [code, dir] of [[esquerda, -1], [direita, 1]]) {
+      const x = f.x;
+      tecla(code, true);
+      simular(23);
+      tecla(code, false);
+      ok((f.x - x) * dir > 0 && f.estado === ESTADOS.WALK, slot + " andar e correr");
+    }
+    ativar(pula);
+    ok(f.y < CHAO_Y && f.anim.anim === "jump", slot + " salto");
+    simular(90);
+    tecla(agacha, true);
+    simular(8);
+    ok(f.y === CHAO_Y && f.estado === ESTADOS.CROUCH, slot + " pousa e agacha");
+    tecla(defende, true);
+    simular(4);
+    ok(f.estaDefendendoBaixo, slot + " guarda baixa");
+    const extremo = slot === "p1" ? esquerda : direita;
+    tecla(agacha, false);
+    tecla(defende, false);
+    tecla(extremo, true);
+    simular(420);
+    ok(f.x >= 0 && f.x <= MUNDO_L, slot + " limite da arena");
+
+    [f, op] = preparar(slot, 275);
+    const vida = op.hp;
+    ativar(soco);
+    for (let i = 0; i < 20 && !f.swan.escudo; i++) simular(1);
+    const equipamento = f.swan.escudo;
+    ok(equipamento?.tempo === 0 && !op.swan.escudo, slot + " escudo independente");
+    const pontoLancamento = equipamento.x;
+    simular(18);
+    ok(equipamento.atingiu[0] && op.hp === vida - 8, slot + " dano na ida");
+    ativar(soco);
+    ok(f.swan.escudo === equipamento, slot + " sem duplicacao");
+    tecla(defende, true);
+    simular(10);
+    const dano = f.receberGolpe({ atacante: op, origemX: op.x, knockback: 0, dano: 20 });
+    ok(dano.bloqueado && f.hp === f.vidaMax - 3, slot + " defesa corporal sem escudo");
+    tecla(defende, false);
+    jogo.paineisCombate.atualizar(true, jogo.p1, jogo.p2);
+    ok(jogo.paineisCombate.recargas[slot].soco.textContent.endsWith(" s"), slot + " painel de retorno");
+    const x = f.x;
+    tecla(extremo, true);
+    simular(17);
+    tecla(extremo, false);
+    ok(f.x !== x, slot + " movimento durante o retorno");
+    ativar(projetil);
+    simular(14);
+    ok(f.swan.escudo && jogo.projeteis.some((p) => p.dono === f && p.tipo === "fireball"),
+      slot + " orbe enquanto o escudo esta fora");
+    while (equipamento.tempo < 179 * dt - 1e-8) simular(1);
+    ok(f.swan.escudo === equipamento && equipamento.atingiu[1], slot + " escudo ainda fora aos 179 passos e colide na volta");
+    let braco;
+    const antebraco = f.swan.antebraco.bind(f.swan);
+    f.swan.antebraco = () => (braco = antebraco());
+    simular(1);
+    f.swan.antebraco = antebraco;
+    ok(!f.swan.escudo && Math.abs(equipamento.tempo - 3) < 1e-8 &&
+      Math.hypot(equipamento.x - braco.x, equipamento.y - braco.y) < 1 &&
+      Math.abs(equipamento.x - pontoLancamento) > 15,
+      slot + " retorno apos 3 segundos para a posicao atual");
+    const vidaGuarda = f.hp;
+    tecla(defende, true);
+    simular(1);
+    const guardou = f.receberGolpe({ atacante: op, origemX: op.x, knockback: 0, dano: 20 });
+    ok(guardou.bloqueado && f.hp === vidaGuarda - 1, slot + " guarda com escudo reduz dano residual");
+
+    [f, op] = preparar(slot, 90);
+    ativar(chute);
+    simular(30);
+    ok(op.hp === 85, slot + " chute circular");
+    [f, op] = preparar(slot, 90);
+    tecla(agacha, true);
+    ativar(chute);
+    tecla(agacha, false);
+    simular(30);
+    ok(op.hp === 88 && f.anim.anim === "kick_mid", slot + " chute baixo");
+    [f, op] = preparar(slot, 240);
+    ativar(projetil);
+    simular(60);
+    ok(op.hp === 87 && jogo.projeteis.length === 0, slot + " orbe acerta uma vez");
+    [f, op] = preparar(slot, 75);
+    ativar(agarra);
+    simular(10);
+    ok(op.estado === ESTADOS.CAPTURED && f.captura, slot + " captura");
+    simular(35);
+    ok(!f.captura && op.hp === 82 && op.estado === ESTADOS.KNOCKDOWN, slot + " projecao e soltura");
+
+    [f, op] = preparar(slot, 285);
+    ativar(especial);
+    for (let i = 0; i < 70 && !f.swan.anulacao; i++) simular(1);
+    ok(f.swan.anulacao === 4 && op.hp === 95 && op.swan.anulacao === 0, slot + " raio na colisao e escopo");
+    f.irPara(ESTADOS.IDLE, true);
+    for (const info of [{}, { ignoraBloqueio: true, derruba: true }, { transferencia: true }]) {
+      const hit = f.receberGolpe({ atacante: op, origemX: op.x, knockback: 0, dano: 11, ...info });
+      ok(hit.dano === 0 && f.hp === 95, slot + " dano anulado na origem");
+    }
+    simular(239);
+    ok(f.swan.anulacao > 0, slot + " efeito ativo antes de 4 segundos");
+    simular(1);
+    const apos = f.receberGolpe({ atacante: op, origemX: op.x, knockback: 0, dano: 11 });
+    ok(f.swan.anulacao === 0 && apos.dano === 11, slot + " dano restaurado aos 4 segundos");
+    ok(f.swan.recargas.especial > 9, slot + " recarga independente");
+
+    [f, op] = preparar(slot, 235);
+    f.swan.anulacao = 4;
+    let impactoOrbe;
+    const receberOrbe = f.receberGolpe.bind(f);
+    f.receberGolpe = (info) => (impactoOrbe = receberOrbe(info));
+    ativar(TECLAS[op.slot].projetil);
+    simular(40);
+    f.receberGolpe = receberOrbe;
+    ok(f.hp === 95 && impactoOrbe?.dano === 0 && !impactoOrbe.ignorado,
+      slot + " projétil anulado ainda produz reação");
+    op.combateNevoa = new YoungFuCombate(op);
+    op.combateNevoa.nuvem = { x: f.x, y: f.y - 83, duracao: 1, tempo: 0, pulso: 0, dano: 15 };
+    op.combateNevoa.atualizarNuvem(0.25);
+    ok(f.hp === 95, slot + " invocação anterior respeita a anulação");
+    const externo = f.receberGolpe({ origemX: op.x, knockback: 0, dano: 5 });
+    ok(externo.dano > 0 && f.hp < 95, slot + " efeito não concede invulnerabilidade global");
+
+    for (const condicao of ["distancia", "bloqueio", "invencivel"]) {
+      [f, op] = preparar(slot, condicao === "distancia" ? 910 : 225);
+      if (condicao === "bloqueio") tecla(TECLAS[op.slot].defende, true);
+      if (condicao === "invencivel") op.invencivel = 2;
+      ativar(especial);
+      simular(78);
+      ok(f.swan.anulacao === 0 && op.hp === 95, slot + " raio sem efeito por " + condicao);
+    }
+
+    [f, op] = preparar(slot, 74);
+    ativar(provoca);
+    ok(f.golpeAtual === null, slot + " combo requer energia");
+    f.especial = SWAN.custoCombo;
+    ativar(provoca);
+    ok(f.golpeAtual === "danca_swan" && f.especial === 0 && f.swan.emGuarda(), slot + " combo entra em guarda");
+    ok(f.receberGolpe({ atacante: op, origemX: op.x, dano: 7, knockback: 0 }).bloqueado, slot + " guarda do combo funciona");
+    simular(12);
+    ok(!f.swan.emGuarda(), slot + " janela ofensiva exposta");
+    f.receberGolpe({ atacante: op, origemX: op.x, dano: 7, knockback: 0 });
+    ok(f.estado === ESTADOS.HIT && f.swan.recargas.provoca > 7, slot + " combo pode ser interrompido");
+    [f, op] = preparar(slot, 74);
+    f.especial = SWAN.custoCombo;
+    let impactos = 0;
+    const receber = op.receberGolpe.bind(op);
+    op.receberGolpe = (info) => { impactos++; return receber(info); };
+    ativar(provoca);
+    simular(82);
+    ok(impactos === 3 && f.estado === ESTADOS.IDLE && op.hp < 81, slot + " tres impactos singulares do combo");
+    jogo._iniciarRound();
+    ok(f.swan.anulacao === 0 && !f.swan.escudo && f.swan.recargas.provoca === 0, slot + " limpeza do round");
+  }
+
+  const [a, b] = preparar("p1", 500);
+  tecla(TECLAS.p1.soco, true);
+  tecla(TECLAS.p2.soco, true);
+  simular(20);
+  ok(a.swan.escudo && b.swan.escudo && a.swan.escudo !== b.swan.escudo, "Dois escudos independentes");
+  a.desenhar(ctx, false);
+  b.desenhar(ctx, false);
+  jogo._encerrarRound("p1", false);
+  ok(!a.swan.escudo && !b.swan.escudo, "Limpeza no fim da luta");
+  const [trinta] = preparar("p1", 620);
+  ativar(TECLAS.p1.soco);
+  for (let i = 0; i < 10 && !trinta.swan.escudo; i++) simular(1, 1 / 30);
+  simular(89, 1 / 30);
+  ok(trinta.swan.escudo, "Escudo ainda fora antes de três segundos a 30 Hz");
+  simular(1, 1 / 30);
+  ok(!trinta.swan.escudo, "Escudo retorna em três segundos a 30 Hz");
+  const [ia] = preparar("p2", 280);
+  ia.controle = new ControleIA("medio");
+  simular(1);
+  ok(ia.golpeAtual === "raio_swan", "IA utiliza raio a media distancia");
+  document.querySelector("#resultado").textContent = total + " verificacoes OK";
+}
+testar().catch((erro) => {
+  document.querySelector("#resultado").textContent = erro.stack;
+});
+</script>

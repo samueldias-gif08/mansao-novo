@@ -14,7 +14,7 @@ class Particulas {
   }
 
   // Faíscas que explodem de um ponto (impacto de golpe/projétil/defesa).
-  faiscas(x, y, n, cor, forca = 220) {
+  faiscas(x, y, n, cor, forca = 220, dono) {
     for (let i = 0; i < n; i++) {
       const ang = Math.random() * Math.PI * 2;
       const v = forca * (0.4 + Math.random() * 0.9);
@@ -27,6 +27,7 @@ class Particulas {
         vidaMax: 0.5,
         raio: 1.5 + Math.random() * 2.5,
         cor,
+        dono,
         grav: 900,
         brilho: true,
       });
@@ -34,7 +35,7 @@ class Particulas {
   }
 
   // Poeira ao pousar: partículas baixas, claras, espalhando no chão.
-  poeira(x, y, n) {
+  poeira(x, y, n, dono) {
     for (let i = 0; i < n; i++) {
       const dir = Math.random() < 0.5 ? -1 : 1;
       this._add({
@@ -46,6 +47,7 @@ class Particulas {
         vidaMax: 0.6,
         raio: 2 + Math.random() * 3,
         cor: "rgba(180,170,200,0.7)",
+        dono,
         grav: 500,
         brilho: false,
       });
@@ -53,7 +55,7 @@ class Particulas {
   }
 
   // Ponto do rastro de projétil.
-  rastro(x, y, cor) {
+  rastro(x, y, cor, dono) {
     this._add({
       x: x + (Math.random() - 0.5) * 6,
       y: y + (Math.random() - 0.5) * 6,
@@ -63,6 +65,7 @@ class Particulas {
       vidaMax: 0.18,
       raio: 2 + Math.random() * 3,
       cor,
+      dono,
       grav: 0,
       brilho: true,
     });
@@ -107,8 +110,9 @@ class Particulas {
     ctx.restore();
   }
 
-  limpar() {
-    this.lista.length = 0;
+  limpar(dono) {
+    if (dono) this.lista = this.lista.filter((p) => p.dono !== dono);
+    else this.lista.length = 0;
   }
 }
 

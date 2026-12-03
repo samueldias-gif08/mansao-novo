@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<base href="/">
+<title>Papel</title>
+<div id="palco">
+  <aside class="painel-combate--p1" hidden><dl></dl></aside>
+  <canvas width="960" height="540"></canvas>
+  <aside class="painel-combate--p2" hidden><dl></dl></aside>
+</div>
+<pre id="resultado">Executando…</pre>
+<script src="src/config.js"></script>
+<script src="src/constantes.js"></script>
+<script src="src/recursos.js"></script>
+<script src="src/animator.js"></script>
+<script src="src/controles.js"></script>
+<script src="src/particulas.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/projetil.js"></script>
+<script src="src/young-fu.js"></script>
+<script src="src/papel.js"></script>
+<script src="src/fighter.js"></script>
+<script src="src/selecao.js"></script>
+<script src="src/selecao-visual.js"></script>
+<script src="src/paineis-combate.js"></script>
+<script src="src/jogo.js"></script>
+<script>
+"use strict";
+async function testar() {
+  let total = 0;
+  function ok(condicao, mensagem) {
+    if (!condicao) throw new Error(mensagem);
+    total++;
+  }
+  const recursos = new Recursos(await carregarManifest());
+  await recursos.precarregar();
+  const arte = recursos.artesSelecao.papel;
+  ok(arte.principal.height >= 1080 && arte.retrato.width === arte.retrato.height, "Arte e retrato");
+  ok(Object.keys(recursos.texturasPapel).length === 4, "Texturas dos poderes");
+  for (const [nome, { meta }] of Object.entries(recursos.dados.papel))
+    ok(meta.frames === meta.framesReais, "Sprites de " + nome);
+
+  const canvas = document.querySelector("canvas");
+  const ctx = canvas.getContext("2d");
+  const jogo = new Jogo(canvas, recursos, null);
+  jogo.modo = "2p";
+  jogo._iniciarSelect();
+  const indice = PERSONAGENS.indexOf("papel");
+  for (const slot of ["p1", "p2"]) {
+    jogo._alterarCursorSelect(slot, indice);
+    jogo._confirmarSelect(slot);
+    ok(jogo.escolha[slot] === indice, slot + " seleciona Papel");
+  }
+  new SelecaoVisual().desenhar(jogo, ctx, performance.now());
+
+  const dt = 1 / 60;
+  function simular(n, passo = dt) {
+    for (let i = 0; i < n; i++) {
+      jogo._atualizar(passo);
+      jogo.hitStop = 0;
+    }
+  }
+  function preparar(slot, distancia = 90) {
+    jogo._criarLutadores();
+    jogo._iniciarRound();
+    jogo.entrada.pressionadas.clear();
+    jogo.entrada.limparPendentes();
+    jogo.tela = TELAS.LUTA;
+    jogo.faseRound = "lutando";
+    jogo.p1.x = MUNDO_L / 2 - distancia / 2;
+    jogo.p2.x = MUNDO_L / 2 + distancia / 2;
+    for (const f of [jogo.p1, jogo.p2]) f.irPara(ESTADOS.IDLE, true);
+    return [jogo[slot], jogo[slot === "p1" ? "p2" : "p1"]];
+  }
+  function tecla(code, pressionada, repeat = false) {
+    window.dispatchEvent(new KeyboardEvent(pressionada ? "keydown" : "keyup", { code, repeat }));
+  }
+  function ativar(code) {
+    tecla(code, true);
+    simular(1);
+    tecla(code, false);
+  }
+  function esperarPrisao(f, op, code) {
+    ativar(code);
+    for (let i = 0; i < 65 && !op.prisaoPapel; i++) simular(1);
+    ok(op.prisaoPapel?.dono === f && op.prisaoPapel.restante === 2, f.slot + " prisao comeca no impacto");
+  }
+
+  for (const [slot, teclas] of Object.entries(TECLAS)) {
+    const { esquerda, direita, pula, agacha, soco, chute, projetil, agarra, especial, defende, provoca } = teclas;
+    const frente = slot === "p1" ? direita : esquerda;
+    const recuo = slot === "p1" ? esquerda : direita;
+    let [f, op] = preparar(slot, 610);
+    for (const [code, direcao] of [[esquerda, -1], [direita, 1]]) {
+      const x = f.x;
+      tecla(code, true);
+      simular(22);
+      tecla(code, false);
+      ok((f.x - x) * direcao > 0 && f.estado === ESTADOS.WALK, slot + " andar e correr");
+    }
+    ativar(pula);
+    ok(f.estado === ESTADOS.JUMP && f.y < CHAO_Y, slot + " pulo");
+    simular(80);
+    tecla(agacha, true);
+    simular(8);
+    ok(f.estado === ESTADOS.CROUCH && f.y === CHAO_Y, slot + " pouso e agachamento");
+    tecla(defende, true);
+    simular(5);
+    ok(f.estaDefendendoBaixo, slot + " guarda baixa");
+    tecla(agacha, false);
+    simular(3);
+    const bloqueio = f.receberGolpe({ atacante: op, origemX: op.x, dano: 10, knockback: 0 });
+    ok(bloqueio.bloqueado && f.hp === 81, slot + " guarda comum");
+    tecla(defende, false);
+    tecla(recuo, true);
+    simular(430);
+    ok(f.x >= 40 && f.x <= MUNDO_L - 40, slot + " limite da arena");
+
+    [f, op] = preparar(slot, 85);
+    ativar(chute);
+    simular(30);
+    ok(op.hp === 74, slot + " chute circular");
+    for (const [code, anim] of [[frente, "kick_front"], [recuo, "kick_side"], [agacha, "kick_mid"]]) {
+      [f, op] = preparar(slot, 86);
+      tecla(code, true);
+      ativar(chute);
+      tecla(code, false);
+      ok(f.anim.anim === anim, slot + " " + anim);
+    }
+    [f, op] = preparar(slot, 243);
+    ativar(projetil);
+    simular(62);
+    ok(op.hp === 75 && jogo.projeteis.length === 0, slot + " lamina tem dano de um acerto");
+    [f, op] = preparar(slot, 77);
+    ativar(agarra);
+    simular(10);
+    ok(f.captura && op.estado === ESTADOS.CAPTURED && !op.prisaoPapel, slot + " captura fisica separada");
+    simular(34);
+    ok(!f.captura && op.hp === 71 && op.estado === ESTADOS.KNOCKDOWN, slot + " projecao libera alvo");
+
+    [f, op] = preparar(slot, 239);
+    esperarPrisao(f, op, soco);
+    const presa = op.prisaoPapel;
+    ok(op.hp === 82 && !op.podeAgir() && f.papel.recargas.soco > 9, slot + " prisao sem dano direto");
+    ok(!f.papel.prender(op) && op.prisaoPapel === presa, slot + " prisao nao acumula nem renova");
+    const teclasOp = TECLAS[op.slot];
+    const moverOp = slot === "p1" ? teclasOp.direita : teclasOp.esquerda;
+    tecla(moverOp, true);
+    tecla(teclasOp.pula, true);
+    ativar(teclasOp.projetil);
+    tecla(teclasOp.pula, false);
+    ok(op.x === presa.x && op.y === CHAO_Y && !jogo.projeteis.length, slot + " andar, pular e atacar travados");
+    jogo.paineisCombate.atualizar(true, jogo.p1, jogo.p2);
+    ok(jogo.paineisCombate.recargas[slot].soco.textContent.includes("preso"), slot + " painel indica tempo preso");
+    const golpe = op.receberGolpe({ atacante: f, origemX: f.x, dano: 8, knockback: 190 });
+    ok(golpe.dano === 8 && op.hp === 74, slot + " alvo preso continua vulneravel");
+    PapelCombate.desenharPrisao(ctx, op);
+    simular(118);
+    ok(op.prisaoPapel && op.x === presa.x && op.prisaoPapel.restante <= dt + 1e-8, slot + " preso ate o penultimo passo");
+    simular(1);
+    ok(!op.prisaoPapel && op.podeAgir() && op.x !== presa.x, slot + " controles voltam aos 2 segundos");
+    tecla(moverOp, false);
+    ok(f.papel.recargas.soco > 7, slot + " recarga continua independente");
+
+    for (const condicao of ["bloqueio", "invencivel", "distante"]) {
+      [f, op] = preparar(slot, condicao === "distante" ? 660 : 218);
+      if (condicao === "bloqueio") tecla(TECLAS[op.slot].defende, true);
+      if (condicao === "invencivel") op.invencivel = 2;
+      ativar(soco);
+      simular(80);
+      ok(!op.prisaoPapel && op.hp === 82, slot + " prisao sem efeito por " + condicao);
+    }
+
+    [f, op] = preparar(slot, 296);
+    const bolas = new Set();
+    const impactos = [];
+    const receber = op.receberGolpe.bind(op);
+    op.receberGolpe = (info) => {
+      const res = receber(info);
+      impactos.push([info.dano, res.dano]);
+      return res;
+    };
+    tecla(especial, true);
+    for (let i = 0; i < 120; i++) {
+      simular(1);
+      for (const p of jogo.projeteis) if (p.tipo === "bola_papel") bolas.add(p);
+    }
+    tecla(especial, true, true);
+    simular(20);
+    tecla(especial, false);
+    ok(bolas.size === 4 && impactos.length === 4, slot + " quatro entidades e quatro impactos");
+    ok(impactos.every(([base, aplicado]) => base === 82 * 0.03 && aplicado > 0) &&
+      op.hp === 82 - impactos.reduce((soma, [, aplicado]) => soma + aplicado, 0),
+      slot + " dano individual, sem dano continuo");
+    ok(!f.papel.rajada && !jogo.projeteis.length && f.papel.recargas.especial > 9, slot + " fim da rajada e recarga");
+
+    [f, op] = preparar(slot, 290);
+    ativar(provoca);
+    ok(!f.papel.preparo, slot + " escudo exige energia");
+    f.especial = 30;
+    ativar(provoca);
+    simular(28);
+    const escudo = f.papel.escudo;
+    ok(escudo?.vida === 24 && f.especial === 0, slot + " cria escudo");
+    for (let i = 0; i < 25 && !f.podeAgir(); i++) simular(1);
+    ok(f.podeAgir(), slot + " retoma controle apos criar escudo");
+    const lado = f.facing;
+    const posicao = () => f.papel.caixaBarreira(op.x, -lado);
+    const origem = posicao().x;
+    tecla(frente, true);
+    simular(16);
+    tecla(frente, false);
+    simular(2);
+    ok(Math.abs(posicao().x - origem) > 20, slot + " escudo acompanha movimento");
+    jogo.paineisCombate.atualizar(true, jogo.p1, jogo.p2);
+    ok(jogo.paineisCombate.recargas[slot].provoca.textContent.includes("24 PV"), slot + " painel mostra resistencia");
+    ativar(TECLAS[op.slot].projetil);
+    simular(43);
+    ok(escudo.vida === 17 && f.hp === 82, slot + " escudo bloqueia projetil frontal");
+    ativar(projetil);
+    simular(52);
+    ok(f.papel.escudo === escudo && op.hp === 75, slot + " Papel pode disparar atraves do proprio escudo");
+    op.x = f.x + lado * 105;
+    ativar(TECLAS[op.slot].chute);
+    simular(26);
+    ok(escudo.vida === 9 && f.hp === 82, slot + " escudo absorve golpe fisico");
+    simular(14);
+    f.irPara(ESTADOS.SPECIAL, true, "fortaleza_papel");
+    f.facing = lado;
+    op.x = f.x - lado * 93;
+    ativar(TECLAS[op.slot].chute);
+    simular(20);
+    ok(f.hp === 74 && escudo.vida === 9, slot + " ataque por tras contorna cobertura");
+    f.papel.atingirBarreira(9, f.y - 100);
+    ok(!f.papel.escudo && f.papel.fragmentos.length && f.papel.recargas.provoca > 9, slot + " escudo pode ser destruido");
+    simular(31);
+    ok(!f.papel.fragmentos.length, slot + " fragmentos desaparecem sozinhos");
+
+    [f, op] = preparar(slot, 250);
+    f.especial = 30;
+    ativar(provoca);
+    simular(30);
+    const alto = new Projetil(op, "fireball");
+    alto.y = f.y - 187;
+    jogo.projeteis.push(alto);
+    simular(38);
+    ok(f.papel.escudo?.vida === 24 && f.hp === 75, slot + " projetil acima da cobertura acerta");
+
+    [f, op] = preparar(slot, 270);
+    f.especial = 30;
+    ativar(provoca);
+    for (let i = 0; i < 40 && !f.papel.escudo; i++) simular(1);
+    ok(f.papel.escudo, slot + " escudo criado para teste cronometrado");
+    simular(119, 1 / 30);
+    ok(f.papel.escudo, slot + " escudo ativo antes de completar 4 s");
+    simular(1, 1 / 30);
+    ok(!f.papel.escudo, slot + " escudo expira aos 4 s em 30 Hz");
+    jogo._iniciarRound();
+    ok(f.papel.recargas.provoca === 0 && !f.papel.fragmentos.length, slot + " reinicio limpa escudo e recarga");
+  }
+
+  const [a, b] = preparar("p1", 260);
+  tecla(TECLAS.p1.soco, true);
+  tecla(TECLAS.p2.soco, true);
+  simular(53);
+  ok(a.prisaoPapel?.dono === b && b.prisaoPapel?.dono === a, "Prisoes simultaneas independentes");
+  a.desenhar(ctx, false);
+  b.desenhar(ctx, false);
+  jogo._encerrarRound("p1", false);
+  ok(!a.prisaoPapel && !b.prisaoPapel && !jogo.projeteis.length, "Fim do round limpa prisoes");
+  const [trinta, outra] = preparar("p1", 225);
+  trinta.papel.prender(outra);
+  simular(59, 1 / 30);
+  ok(outra.prisaoPapel, "Prisao ainda ativa antes de 2 s a 30 Hz");
+  simular(1, 1 / 30);
+  ok(!outra.prisaoPapel, "Prisao termina em 2 s a 30 Hz");
+  const [rajada, atacante] = preparar("p1", 305);
+  ativar(TECLAS.p1.especial);
+  for (let i = 0; i < 38 && !rajada.papel.rajada; i++) simular(1);
+  const disparos = new Set(jogo.projeteis);
+  ok(disparos.size === 1, "Primeira bola inicia rajada ja formada");
+  rajada.receberGolpe({ atacante, origemX: atacante.x, knockback: 0, dano: 5 });
+  for (let i = 0; i < 55; i++) {
+    simular(1);
+    for (const p of jogo.projeteis) if (p.tipo === "bola_papel") disparos.add(p);
+  }
+  ok(disparos.size === 4 && !rajada.papel.rajada, "Rajada ja formada libera quatro bolas mesmo sob impacto");
+  const [ia] = preparar("p2", 260);
+  ia.controle = new ControleIA("medio");
+  simular(1);
+  ok(ia.golpeAtual === "prisao_papel", "IA usa prisao no alcance");
+  document.querySelector("#resultado").textContent = total + " verificacoes OK";
+}
+testar().catch((erro) => {
+  document.querySelector("#resultado").textContent = erro.stack;
+});
+</script>

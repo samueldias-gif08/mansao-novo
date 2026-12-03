@@ -32,7 +32,7 @@ const TECLAS = {
 };
 
 // Lista de personagens (chaves de sprite no manifest) para a seleção.
-const PERSONAGENS = ["p1", "p2", "p3", "serena", "android67", "belyx", "alessander", "carter", "greeg", "morgana"];
+const PERSONAGENS = ["p1", "p2", "p3", "serena", "android67", "belyx", "alessander", "carter", "greeg", "morgana", "roe", "loraine", "young-fu", "moox", "richard", "swan", "pedra", "papel", "tesoura"];
 
 /* ===========================================================================
    FICHA DE APRESENTAÇÃO DOS LUTADORES — (1) MÓDULO DE DADOS da seleção.
@@ -64,7 +64,7 @@ const SELECT_CELULAS = [
   ...PERSONAGENS.map((pers) => ({ tipo: "pers", pers })),
   { tipo: "random" },
 ];
-const SELECT_COLS = Math.min(11, SELECT_CELULAS.length);
+const SELECT_COLS = Math.min(20, SELECT_CELULAS.length);
 const SELECT_LINHAS = Math.ceil(SELECT_CELULAS.length / SELECT_COLS);
 const TEMPO_SELECT = 30; // segundos até o auto-confirm ("insira ficha")
 
