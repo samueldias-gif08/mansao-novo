@@ -27,13 +27,18 @@
         const sons = [];
         const jogo = new Jogo(document.querySelector("#tela"), recursos, { mapas: [mapa] },
           { tocar() {} }, { tocar: (som) => sons.push(som) });
-        return { jogo, mapa, recursos, sons, ROSTER: PERSONAGENS, SELECT_CELULAS, TELAS, VS_TIMING };
+        return { jogo, mapa, recursos, sons, COMISSAO, ROSTER: PERSONAGENS, SELECT_CELULAS, TELAS, ESTADOS, VS_TIMING, retanguloComissao, retanguloSuporte };
       })();
     `);
-    const { jogo, mapa, recursos, sons, ROSTER, SELECT_CELULAS, TELAS, VS_TIMING } = await criar();
+    const { jogo, mapa, recursos, sons, COMISSAO, ROSTER, SELECT_CELULAS, TELAS, ESTADOS, VS_TIMING, retanguloComissao, retanguloSuporte } = await criar();
     for (const pers of ROSTER) {
       const { principal, retrato } = recursos.artesSelecao[pers];
-      exigir(principal?.height >= 1080 && principal.width >= 720, "Arte principal " + pers);
+      if (COMISSAO.includes(pers)) {
+        exigir(principal?.height >= 1080 && principal.width >= 720
+          && recursos.frame(pers, "kick_mid", 1)?.ok, "Arte e pose de rasteira " + pers);
+      } else {
+        exigir(principal?.height >= 1080 && principal.width >= 720, "Arte principal " + pers);
+      }
       exigir(retrato?.width === retrato?.height && retrato.width >= 256, "Retrato quadrado " + pers);
     }
     const tecla = (codigo) => janela.dispatchEvent(new janela.KeyboardEvent("keydown", { code: codigo }));
@@ -52,6 +57,28 @@
       }));
     }
     const clicar = (i) => apontar(i, "MouseEvent", "click");
+    function clicarCartao(pers, slot) {
+      const abertura = jogo.select.comissaoAberta[slot];
+      exigir(retanguloComissao(0, slot, abertura, abertura).y
+        > retanguloComissao(0, slot, abertura, abertura + 250).y, "Os cartões sobem ao abrir a Comissão");
+      jogo.select.comissaoAberta[slot] = janela.performance.now() - 250;
+      const { x, y, w, h } = retanguloComissao(COMISSAO.indexOf(pers), slot);
+      const area = jogo.canvas.getBoundingClientRect();
+      jogo.canvas.dispatchEvent(new janela.MouseEvent("click", {
+        button: 0,
+        clientX: area.left + (x + w / 2) * area.width / 960,
+        clientY: area.top + (y + h / 2) * area.height / 540,
+      }));
+    }
+    function clicarSuporte(indice, slot) {
+      const { x, y, w, h } = retanguloSuporte(indice, slot);
+      const area = jogo.canvas.getBoundingClientRect();
+      jogo.canvas.dispatchEvent(new janela.MouseEvent("click", {
+        button: 0,
+        clientX: area.left + (x + w / 2) * area.width / 960,
+        clientY: area.top + (y + h / 2) * area.height / 540,
+      }));
+    }
     jogo._iniciarSelect();
     tecla("KeyD");
     tecla("ArrowLeft");
@@ -62,8 +89,22 @@
     exigir(jogo.select.trans.p1 > 0 && jogo.select.trans.p1 < 1, "Dissolução em andamento");
     for (let i = 0; i < ROSTER.length; i++) {
       jogo._iniciarSelect();
-      clicar(i);
-      clicar(i);
+      const pers = ROSTER[i];
+      if (COMISSAO.includes(pers)) {
+        for (const slot of ["p1", "p2"]) {
+          clicar(i);
+          exigir(jogo.select.comissaoAberta[slot] && !jogo.confirmado[slot], "Primeiro clique abre o grupo");
+          clicar(i);
+          exigir(!jogo.confirmado[slot] && jogo.select.cursor[slot] === i, "Cartão individual destaca integrante");
+          clicarCartao(pers, slot);
+          exigir(!jogo.confirmado[slot] && jogo.select.suporte[slot] === 0, "Escolher integrante abre Suporte");
+          clicarSuporte(slot === "p1" ? 0 : 1, slot);
+          exigir(jogo.escolhaSuporte[slot] === (slot === "p1" ? "brenda" : "luciano"), "Suporte independente");
+        }
+      } else {
+        clicar(i);
+        clicar(i);
+      }
       exigir(jogo.confirmado.p1 && jogo.confirmado.p2 && jogo.escolha.p1 === i && jogo.escolha.p2 === i, "Escolha dupla " + ROSTER[i]);
       quadro();
       exigir(jogo.select.saindo > 0, "Confronto após confirmar");
@@ -72,6 +113,99 @@
       quadro();
       exigir(jogo.tela === TELAS.SELECT && !jogo.confirmado.p1 && !jogo.confirmado.p2 && !jogo.select.saindo, "Cancelar confirmação");
     }
+    jogo._iniciarSelect();
+    const duda = ROSTER.indexOf("duda");
+    const samuel = ROSTER.indexOf("samuel");
+    clicar(duda);
+    const cursorP2 = jogo.select.cursor.p2;
+    tecla("ArrowRight");
+    quadro();
+    exigir(jogo.select.cursor.p1 === samuel && jogo.select.cursor.p2 === cursorP2, "Seta direita navega no grupo aberto");
+    tecla("ArrowLeft");
+    quadro();
+    exigir(jogo.select.cursor.p1 === duda, "Seta esquerda volta para Duda");
+    clicarCartao("duda", "p1");
+    clicarCartao("samuel", "p1");
+    exigir(jogo.select.cursor.p1 === samuel && !jogo.confirmado.p1, "Trocar integrante pelo painel");
+    clicarCartao("samuel", "p1");
+    clicarSuporte(0, "p1");
+    clicar(duda);
+    clicarCartao("duda", "p2");
+    clicarCartao("duda", "p2");
+    clicarSuporte(1, "p2");
+    exigir(jogo.confirmado.p1 && jogo.confirmado.p2, "Confirmar os dois cartões");
+    jogo._desenharSelect(jogo.ctx);
+    jogo._criarLutadores();
+    const audio = jogo.audio;
+    jogo.audio = { chute() {}, pulo() {} };
+    for (const [p1, p2, golpe] of [
+      ["KeyF", "KeyJ", "kick"],
+      ["KeyG", "KeyK", "kick_mid"],
+      ["KeyH", "KeyL", "fireball"],
+      ["KeyC", "KeyN", "agarra"],
+    ]) {
+      jogo.entrada.limparPendentes();
+      for (const lutador of [jogo.p1, jogo.p2]) {
+        lutador.noChao = true;
+        lutador.irPara(ESTADOS.IDLE, true);
+      }
+      tecla(p1);
+      tecla(p2);
+      jogo.p1._processarInput();
+      jogo.p2._processarInput();
+      exigir(jogo.p1.golpeAtual === golpe && jogo.p2.golpeAtual === golpe, "Comando simultâneo " + golpe);
+    }
+    jogo.audio = new Proxy({}, { get: () => () => {} });
+    for (const pers of COMISSAO) {
+      for (const id of ["brenda", "luciano"]) {
+        exigir(recursos.retratosSuporte[id]?.height >= 1080 && recursos.retratosSuporte[id].width >= 720
+          && recursos.spritesSuporte[id].filter(Boolean).length === 6, "Arte do suporte " + id);
+        for (const slot of ["p1", "p2"]) {
+          const rival = slot === "p1" ? "p2" : "p1";
+          jogo.escolha = { [slot]: ROSTER.indexOf(pers), [rival]: 0 };
+          jogo.escolhaSuporte = { [slot]: id, [rival]: null };
+          jogo._criarLutadores();
+          jogo._iniciarRound();
+          jogo.tela = TELAS.LUTA;
+          jogo.faseRound = "lutando";
+          jogo.p2.x = jogo.p1.x + 235;
+          const dono = jogo[slot];
+          const alvo = jogo[rival];
+          dono.noChao = alvo.noChao = true;
+          dono.irPara(ESTADOS.IDLE, true);
+          alvo.irPara(ESTADOS.IDLE, true);
+          const vida = alvo.hp;
+          const vidaDono = dono.hp;
+          const teclaSuporte = slot === "p1" ? "KeyV" : "KeyM";
+          jogo.entrada.limparPendentes();
+          jogo.pausado = true;
+          tecla(teclaSuporte);
+          dono._processarInput();
+          exigir(!dono.suporteComissao.acao, "Pausa bloqueia convocação");
+          jogo.pausado = false;
+          tecla(teclaSuporte);
+          alvo._processarInput();
+          exigir(!dono.suporteComissao.acao, "A tecla pertence ao slot correto");
+          dono._processarInput();
+          const acao = dono.suporteComissao.acao;
+          exigir(acao && dono.personagem === pers, "Suporte invocado sem substituir o titular");
+          tecla(teclaSuporte);
+          dono._processarInput();
+          exigir(dono.suporteComissao.acao === acao, "Convocação simultânea bloqueada");
+          for (let i = 0; i < 130; i++) {
+            dono.suporteComissao.atualizar(1 / 60);
+            jogo._atualizarProjeteis(1 / 60);
+          }
+          exigir(alvo.hp < vida && dono.hp === vidaDono, `Dano de ${id} com ${pers} em ${slot}`);
+          exigir(!dono.suporteComissao.acao && jogo.projeteis.length === 0, "Suporte e carro removidos");
+          exigir(dono.suporteComissao.recarga > 0, "Recarga individual ativa");
+        }
+      }
+    }
+    jogo.audio = audio;
+    jogo.entrada.pressionadas.clear();
+    jogo.entrada.limparPendentes();
+    jogo.entrada.bordas.length = 0;
     jogo._iniciarSelect();
     apontar(4, "PointerEvent", "pointermove");
     exigir(jogo.select.cursor.p1 === 4 && !jogo.confirmado.p1, "Preview pelo mouse");

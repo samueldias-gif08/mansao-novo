@@ -1,4 +1,5 @@
 {
+  "comandos": {"acoes": {"soco": {"nome": "Muralha de pedra", "categoria": "Ataques especiais"}, "especial": {"nome": "Meteoro de pedra", "categoria": "Ataques especiais"}, "provoca": {"nome": "Ascensão de pedra", "categoria": "Ataques especiais"}}},
   "nome": "PEDRA",
   "retrato": "pedra-retrato.png",
   "ficha": {

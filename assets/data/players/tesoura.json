@@ -1,4 +1,5 @@
 {
+  "comandos": {"acoes": {"soco": {"nome": "Corte duplo", "categoria": "Ataques básicos"}, "especial": {"nome": "Transformação em tesoura", "categoria": "Ataques especiais"}, "provoca": {"nome": "Giro cortante", "categoria": "Ataques especiais"}}},
   "nome": "TESOURA",
   "retrato": "tesoura-retrato.png",
   "ficha": {

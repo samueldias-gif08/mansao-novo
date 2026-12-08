@@ -1,4 +1,5 @@
 {
+  "comandos": {"acoes": {"soco": {"nome": "Prisão de papel (2 s)", "categoria": "Ataques especiais"}, "especial": {"nome": "Quatro papéis amassados", "categoria": "Ataques especiais"}, "provoca": {"nome": "Escudo largo de papel", "categoria": "Ataques especiais"}}},
   "nome": "PAPEL",
   "retrato": "papel-retrato.png",
   "ficha": {

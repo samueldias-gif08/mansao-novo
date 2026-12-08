@@ -26,8 +26,6 @@ body {
 }
 
 #palco {
-  --margem: clamp(5px, 1.3vw, 20px);
-  --linha-combate: clamp(14px, 3.55dvh, 27px);
   display: grid;
   place-content: center;
   align-items: center;
@@ -79,109 +77,161 @@ body {
   pointer-events: none;
 }
 
-#palco.com-instrucoes {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-areas: "arena arena" "p1 p2";
-  gap: var(--margem);
-  padding: var(--margem);
+/* Moldura de 1005 ? 560. ?rea segura do combate: y=88 a y=494 no original. */
+#palco.em-partida {
+  --altura-moldura: min(100dvh, calc(100vw * 560 / 1005));
+  --largura-moldura: calc(var(--altura-moldura) * 1005 / 560);
+  background: #0a0a0f url("AAA/aaa/nnn/nnn.png") center /
+    var(--largura-moldura) var(--altura-moldura) no-repeat;
 }
 
-.com-instrucoes #moldura {
-  grid-area: arena;
-  justify-self: center;
-  width: min(100%, calc((100dvh - 10 * var(--linha-combate) - 41px - 3 * var(--margem)) * 16 / 9));
+.em-partida #moldura {
+  width: calc(var(--altura-moldura) * 406 / 560 * 16 / 9);
+  transform: translateY(calc(var(--altura-moldura) * 11 / 560));
+  box-shadow: 0 0 0 1px #3e2458, 0 6px 28px #0009;
 }
 
-.painel-combate {
-  --acento: #75cbff;
-  grid-area: p1;
-  min-width: 0;
-  border: 1px solid color-mix(in srgb, var(--acento) 45%, #182033);
-  border-radius: 8px 2px;
-  padding: 5px clamp(4px, 0.9vw, 13px) 7px;
-  background: linear-gradient(155deg, rgba(24, 21, 43, 0.92), rgba(15, 13, 25, 0.82));
-  box-shadow: inset 0 2px 0 var(--acento), 0 0 14px color-mix(in srgb, var(--acento) 12%, transparent);
-  color: #e0dbea;
+#comando-list:not([hidden]) {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 1.6cqw;
+  padding: 2cqw;
+  color: #f3edf7;
+  background: radial-gradient(ellipse at 5% 0, #2b1553, transparent 48%),
+    radial-gradient(ellipse at 95% 0, #42182b, transparent 48%), #0c0a15;
   user-select: none;
+  animation: comando-entrar 140ms ease-out;
 }
 
-.painel-combate--p2 {
-  --acento: #ff7b89;
-  grid-area: p2;
+@keyframes comando-entrar {
+  from { opacity: .55; }
+  to { opacity: 1; }
 }
 
-.painel-combate h2 {
-  display: grid;
-  place-items: center;
-  height: 27px;
-  color: var(--acento);
-  font-size: clamp(11px, 1.45vw, 17px);
-  letter-spacing: 0.14em;
-}
-
-.painel-combate dl > div,
-.painel-combate dt,
-.painel-combate dd {
+.comando-cabecalho {
   display: flex;
   align-items: center;
-}
-
-.painel-combate dl > div {
   justify-content: space-between;
-  gap: 3px;
-  height: var(--linha-combate);
-  border-top: 1px solid rgba(218, 210, 236, 0.09);
-  font-size: clamp(10px, 1.35vw, 14px);
+  gap: 8px;
+  padding-bottom: 1cqw;
+  border-bottom: 1px solid #7e649966;
 }
 
-.painel-combate dt {
-  gap: clamp(3px, 0.55vw, 8px);
+.comando-cabecalho h1 {
+  font: 700 clamp(14px, 4.2cqw, 38px)/1 "Bahnschrift Condensed", "Arial Narrow", sans-serif;
+  letter-spacing: .08em;
 }
 
-.painel-combate dd {
-  gap: 3px;
+.comando-cabecalho p, .comando-estilo {
+  font-size: clamp(9px, 1.55cqw, 14px);
+  color: #c8bbd5;
 }
 
-.icone-combate {
-  width: 1.15em;
-  text-align: center;
-  color: var(--acento);
-  font-family: "Segoe UI Symbol", sans-serif;
-}
-
-.painel-combate kbd {
-  display: grid;
-  place-items: center;
-  min-width: clamp(15px, 2vw, 24px);
-  height: min(22px, calc(var(--linha-combate) - 2px));
-  padding: 0 2px;
-  border: 1px solid #625975;
+.comando-cabecalho button {
+  border: 1px solid #8d79ad;
   border-radius: 4px;
-  background: linear-gradient(#302942, #1c182a);
-  box-shadow: inset 0 -2px #0e0b17;
-  color: #f4efff;
-  font-family: "Segoe UI", sans-serif;
-  font-weight: 700;
-  transition: background-color 100ms, border-color 100ms, box-shadow 100ms;
-}
-
-.painel-combate kbd.pressionada {
-  border-color: var(--acento);
-  background: #4a3c59;
-  box-shadow: inset 0 -1px var(--acento), 0 0 8px color-mix(in srgb, var(--acento) 50%, transparent);
+  padding: .6em 1.1em;
+  background: linear-gradient(#312648, #1a1327);
   color: #fff;
+  font: 600 clamp(10px, 1.9cqw, 17px) "Bahnschrift", "Segoe UI", sans-serif;
+  cursor: pointer;
 }
 
-@media (min-width: 700px) and (min-aspect-ratio: 6/5) {
-  #palco.com-instrucoes {
-    --largura-painel: clamp(154px, 15vw, 232px);
-    grid-template-columns: var(--largura-painel) minmax(0, 1fr) var(--largura-painel);
-    grid-template-areas: "p1 arena p2";
-  }
+.comando-cabecalho button:hover, .comando-cabecalho button:focus-visible {
+  background: #4b3469;
+  outline: 1px solid #e6c7ff;
+}
 
-  .com-instrucoes #moldura {
-    width: min(100%, 170.6dvh);
-  }
+.comando-colunas {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.6cqw;
+}
+
+.comando-jogador {
+  --acento: #bda1ff;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--acento) #181122;
+  border: 1px solid color-mix(in srgb, var(--acento) 34%, #171025);
+  box-shadow: inset 0 2px var(--acento);
+  border-radius: 5px;
+  padding: 1.25cqw;
+  background: #100e19e0;
+  font-size: clamp(9px, 1.75cqw, 16px);
+}
+
+.comando-jogador--p2 { --acento: #ff8ca2; }
+
+.comando-perfil, .comando-suporte {
+  display: flex;
+  align-items: center;
+  gap: 1.2cqw;
+  margin-bottom: 1cqw;
+}
+
+.comando-perfil img, .comando-suporte img {
+  width: 10cqw;
+  height: 9cqw;
+  object-fit: contain;
+  object-position: center top;
+  flex: none;
+}
+
+.comando-suporte img { width: 6cqw; height: 6cqw; }
+
+.comando-jogador h2, .comando-jogador h4 {
+  color: var(--acento);
+  letter-spacing: .08em;
+  font: 700 clamp(9px, 1.6cqw, 15px) "Bahnschrift", "Segoe UI", sans-serif;
+}
+
+.comando-jogador h3 {
+  font: 700 clamp(12px, 2.5cqw, 23px) "Bahnschrift Condensed", "Segoe UI", sans-serif;
+}
+
+.comando-jogador h4 { margin: .7em 0 .15em; }
+.comando-jogador dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .35em;
+  padding: .27em 0;
+  border-top: 1px solid #a293b330;
+}
+
+.comando-jogador dd { display: flex; gap: .25em; flex-shrink: 0; }
+.comando-jogador kbd {
+  min-width: 1.55em;
+  padding: .1em .3em;
+  border-radius: 3px;
+  border: 1px solid #78688c;
+  text-align: center;
+  background: #2a203a;
+  color: #fff;
+  font-family: inherit;
+  font-weight: 700;
+}
+
+.comando-suporte {
+  margin-top: 1em;
+  padding-top: .65em;
+  border-top: 1px solid #a293b360;
+}
+.comando-suporte small { color: #b9e1cb; }
+.comando-recarga { display: block; color: #b9e1cb; }
+.comando-contexto { display: block; color: #c8bbd5; }
+
+@media (prefers-reduced-motion: reduce) {
+  #comando-list:not([hidden]) { animation: none; }
 }
 
 /* Caixa de aviso (ex.: manifest bloqueado por CORS no file://). */
@@ -203,12 +253,7 @@ body {
   display: none !important;
 }
 
-.recarga-combate:not([hidden]) {
-  display: block;
-  color: #7ae5b3;
-  font-size: 0.75em;
-  margin-inline-start: 1.7em;
-}
+
 #online[hidden], #online-hud[hidden], #online [hidden], #online-hud [hidden] {
   display: none;
 }
@@ -262,6 +307,9 @@ body {
 
 #online h2, #online-resultado strong { font-size: clamp(16px, 3.1cqw, 45px); }
 .online-codigos { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5cqw; }
+.online-servidor { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5em; margin: 1em 0; }
+.online-servidor label { grid-column: 1 / -1; }
+.online-servidor input { min-width: 0; }
 .online-codigos > * {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -383,6 +431,7 @@ body {
 #online-resultado div { margin-top: .6em; }
 @media (max-width: 550px) {
   .online-codigos { gap: 5px; }
+  .online-servidor { gap: 5px; }
   .online-codigos > * { padding: .45em; }
 }
 @media (prefers-reduced-motion: reduce) {

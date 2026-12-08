@@ -1,4 +1,5 @@
 {
+  "comandos": {"acoes": {"soco": {"nome": "Recuperar 10% da vida", "categoria": "Ataques especiais"}, "especial": {"nome": "Absorver 10% da vida adversária", "categoria": "Ataques especiais"}, "provoca": {"nome": "Curar 25% da vida", "categoria": "Ataques especiais"}}},
   "nome": "DR. RICHARD",
   "retrato": "richard-retrato.png",
   "ficha": {

@@ -60,6 +60,7 @@ class Sala:
     dupla: tuple
     fase: str = "selecao"
     escolhas: list = field(default_factory=lambda: ["p1", "p2"])
+    suportes: list = field(default_factory=lambda: [None, None])
     confirmados: list = field(default_factory=lambda: [False, False])
     carregados: list = field(default_factory=lambda: [False, False])
     votos: list = field(default_factory=lambda: [None, None])
@@ -72,6 +73,7 @@ class Sala:
     inicio: float = 0
     proximo: float = 0
     estado: dict | None = None
+    pausado_por: int | None = None
     resultado: dict | None = None
     alterada: float = field(default_factory=time.monotonic)
 
@@ -82,9 +84,10 @@ class Sala:
         return {
             "tipo": "sala", "id": self.id, "partida": self.partida, "slot": self.dupla.index(jogador),
             "jogadores": [p.publico() for p in self.dupla], "conectados": [p.ws is not None for p in self.dupla],
-            "fase": self.fase, "escolhas": self.escolhas, "confirmados": self.confirmados,
+            "fase": self.fase, "escolhas": self.escolhas, "suportes": self.suportes, "confirmados": self.confirmados,
             "carregados": self.carregados, "votos": self.votos, "mapa": self.mapa,
             "semente": self.semente, "inicio": self.inicio, "resultado": self.resultado,
+            "pausadoPor": self.pausado_por,
             "ultimoSeq": self.seq[self.dupla.index(jogador)], "quadroAtual": len(self.historico),
         }
 
@@ -209,6 +212,7 @@ class RedeJogo:
         sala.votos = [None, None]
         sala.resultado = None
         sala.estado = None
+        sala.pausado_por = None
         sala.inicio = 0
         sala.seq = [-1, -1]
         sala.limpa_comandos()
@@ -218,7 +222,7 @@ class RedeJogo:
         sala.fase = "iniciando"
         try:
             resposta = await self.motor.consultar({"tipo": "criar", "id": sala.partida,
-                "personagens": sala.escolhas, "semente": sala.semente})
+                "personagens": sala.escolhas, "suportes": sala.suportes, "semente": sala.semente})
         except (RuntimeError, TimeoutError, ValueError, OSError):
             await self.encerrar_sala(sala, "Motor de combate indisponível.")
             return
@@ -281,7 +285,12 @@ class RedeJogo:
             escolha = d.get("personagem")
             if not isinstance(escolha, str) or escolha not in ELENCO:
                 raise RegraOnline("Personagem inválido.")
+            suporte = d.get("suporte")
+            if suporte is not None and (suporte not in ("brenda", "luciano")
+                    or escolha not in ("duda", "samuel", "ize") or d.get("confirmar") is not True):
+                raise RegraOnline("Suporte inválido.")
             sala.escolhas[i] = escolha
+            sala.suportes[i] = suporte
             if d.get("confirmar") is True:
                 sala.confirmados[i] = True
             if all(sala.confirmados):
@@ -294,13 +303,25 @@ class RedeJogo:
                 await self.iniciar(sala)
             else:
                 await self.atualizar_sala(sala)
+        elif tipo in ("pausar", "retomar") and sala.fase == "luta" and d.get("partida") == sala.partida:
+            if tipo == "pausar":
+                if sala.pausado_por is not None or not sala.historico or sala.estado.get("fase") == "fim":
+                    return
+                sala.pausado_por = i
+            else:
+                if sala.pausado_por is None:
+                    return
+                sala.pausado_por = None
+                sala.proximo = time.monotonic() + PASSO
+            sala.limpa_comandos()
+            await self.atualizar_sala(sala)
         elif tipo == "entrada" and sala.fase == "luta" and d.get("partida") == sala.partida:
             seq, segurar, pulsos = d.get("seq"), d.get("segurar"), d.get("pulsos")
             if (type(seq) is not int or not 0 <= seq < 2**31 or
                 type(segurar) is not int or segurar < 0 or segurar & ~MASCARA_SEGURAR or
                 type(pulsos) is not int or not 0 <= pulsos <= MASCARA_PULSOS):
                 raise RegraOnline("Comando inválido.")
-            if seq > sala.seq[i] and all(p.ws for p in sala.dupla):
+            if seq > sala.seq[i] and sala.pausado_por is None and all(p.ws for p in sala.dupla):
                 sala.seq[i] = seq
                 sala.comandos[i][0] = segurar
                 sala.comandos[i][1] |= pulsos
@@ -322,6 +343,7 @@ class RedeJogo:
                 sala.fase = "selecao"
                 sala.partida = ""
                 sala.confirmados = [False, False]
+                sala.suportes = [None, None]
                 sala.resultado = None
                 sala.votos = [None, None]
                 sala.alterada = time.monotonic()
@@ -365,6 +387,8 @@ class RedeJogo:
                     await self.atualizar_sala(jogador.sala)
 
     async def rodada(self, sala, agora):
+        if sala.pausado_por is not None:
+            return
         if not all(p.ws for p in sala.dupla):
             sala.proximo = agora + PASSO
             return

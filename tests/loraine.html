@@ -51,7 +51,6 @@ async function testar() {
   }
   const selecaoVisual = new SelecaoVisual();
   selecaoVisual.desenhar(jogo, canvas.getContext("2d"), performance.now());
-  jogo.paineisCombate = new PaineisCombate(document.querySelector("#palco"), jogo.entrada);
 
   function preparar(slot, distancia = 75) {
     jogo.entrada.limparPendentes();
@@ -90,10 +89,9 @@ async function testar() {
   for (const [slot, codigos] of Object.entries(teclas)) {
     const [esquerda, direita, pulo, baixa, giro, chute, orbe, agarrar, queda, defender, luz] = codigos;
     let [f, op] = preparar(slot, 325);
-    const painel = jogo.paineisCombate.rotulos[slot];
-    exigir(painel.soco.data === "Voo Circular" && painel.provoca.data === "Luz Absoluta", slot + " painel");
-    jogo.paineisCombate.atualizar(true, jogo.p1, jogo.p2);
-    exigir(jogo.paineisCombate.recargas[slot].provoca.textContent === "Pronto", slot + " recarga pronta");
+    const nomes = comandosDoLutador(f).map(({ nome }) => nome);
+    exigir(nomes.includes("Voo Circular") && nomes.includes("Luz Absoluta"), slot + " comandos");
+    exigir(estadoComando(f, "provoca") === "Pronto", slot + " recarga pronta");
     for (const [codigo, lado] of [[esquerda, -1], [direita, 1]]) {
       const x = f.x;
       tecla(codigo, true);
@@ -176,8 +174,7 @@ async function testar() {
     apertar(luz);
     quadros(17);
     exigir(jogo.projeteis.some((item) => item.tipo === "luz" && item.facing === sinal), slot + " luz");
-    jogo.paineisCombate.atualizar(true, jogo.p1, jogo.p2);
-    exigir(jogo.paineisCombate.recargas[slot].provoca.textContent !== "Pronto", slot + " painel em recarga");
+    exigir(estadoComando(f, "provoca") !== "Pronto", slot + " comando em recarga");
     quadros(30);
     exigir(op.hp === 71, slot + " dano da luz");
     apertar(luz);
@@ -185,9 +182,11 @@ async function testar() {
     quadros(180);
     exigir(f.loraine.recargaLuz === 0 && f.podeAgir(), slot + " fim da recarga");
   }
-  jogo.paineisCombate.definirLutador("p1", {});
-  exigir(jogo.paineisCombate.rotulos.p1.soco.data === "Soco" &&
-    jogo.paineisCombate.rotulos.p1.chute.data === "Chute", "Painel volta ao elenco padrão");
+  jogo.escolha.p1 = PERSONAGENS.indexOf("p1");
+  jogo._criarLutadores();
+  const padrao = comandosDoLutador(jogo.p1).map(({ nome }) => nome);
+  exigir(padrao.includes("Soco") && padrao.includes("Chute"), "Lista volta ao elenco padrão");
+  jogo.escolha.p1 = indice;
 
   const [f, op] = preparar("p1");
   f.irPara(ESTADOS.ENTRY, true);

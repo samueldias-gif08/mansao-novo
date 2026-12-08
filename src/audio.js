@@ -74,6 +74,25 @@ class AudioFX {
     this._ruido(0.06, 0.25, 1200);
   }
 
+  socoBrenda() {
+    if (!this.ligado) return;
+    this._ruido(0.12, 0.24, 1450);
+    this._tom(150, 45, 0.16, "triangle", 0.43, 0.025);
+  }
+
+  arremessoLuciano() {
+    if (!this.ligado) return;
+    this._ruido(0.24, 0.18, 850);
+    this._tom(72, 156, 0.24, "triangle", 0.24);
+  }
+
+  colisaoCarro() {
+    if (!this.ligado) return;
+    this._ruido(0.28, 0.33, 1460);
+    this._tom(106, 35, 0.26, "triangle", 0.33);
+    this._tom(319, 184, 0.15, "square", 0.08, 0.04);
+  }
+
   espirito(golpe, carmesim = false) {
     if (!this.ligado) return;
     const vento = golpe === "vortice";

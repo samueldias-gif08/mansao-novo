@@ -81,7 +81,11 @@ class Recursos {
     // Retratos da tela de seleção (fotos reais), por personagem.
     this.retratos = {};
     this.artesSelecao = {};
+    this.spritesSuporte = {};
+    this.retratosSuporte = {};
+    this.carroSuporte = null;
     this.fundoSelecaoMapa = null;
+    this.fundoConfigMansao = null;
     this.capaMenu = null;
     // Imagem de fundo da arena (largura = MUNDO_L x altura = ALTURA).
     // Opcional: se não existir, o cenário procedural é usado como fallback.
@@ -136,6 +140,9 @@ class Recursos {
     tarefas.push(carregarImagem("assets/historia/quarto.jpg").then(({ ok, img }) => {
       if (ok) this.fundoSelecaoMapa = img;
     }));
+    tarefas.push(carregarImagem("assets/historia/mansao.jpg").then(({ ok, img }) => {
+      if (ok) this.fundoConfigMansao = img;
+    }));
 
     // Retratos para a seleção de personagem. O ARQUIVO vem do manifest
     // (players.<p>.retrato), ficando em assets/retratos/. Se o campo faltar ou
@@ -160,6 +167,34 @@ class Recursos {
         }));
       }
     }
+    for (const id of NOMES_SUPORTE) {
+      const poses = this.spritesSuporte[id] = [];
+      const pasta = `assets/sprites/${id}`;
+      for (let i = 0; i < 6; i++) {
+        tarefas.push(carregarImagem(`${pasta}/pose_${i}.png`).then(({ img, ok }) => {
+          if (!ok) return;
+          const sprite = document.createElement("canvas");
+          sprite.width = img.width;
+          sprite.height = img.height;
+          const ctx = sprite.getContext("2d");
+          ctx.drawImage(img, 0, 0);
+          // Reforça a máscara alfa para tirar o halo sem ler pixels da imagem.
+          ctx.globalCompositeOperation = "destination-in";
+          for (let passada = 0; passada < 4; passada++) ctx.drawImage(img, 0, 0);
+          if (id === "brenda") {
+            // Remove a faixa clara de até três pixels que sobrou no contorno.
+            for (const [x, y] of [[-3, 0], [3, 0], [0, -3], [0, 3]]) ctx.drawImage(img, x, y);
+          }
+          poses[i] = sprite;
+        }));
+      }
+      tarefas.push(carregarImagem(`assets/apresentacao/${id}-selecao.png`).then(({ img, ok }) => {
+        if (ok) this.retratosSuporte[id] = img;
+      }));
+    }
+    tarefas.push(carregarImagem("assets/sprites/luciano/carro.png").then(({ img, ok }) => {
+      if (ok) this.carroSuporte = img;
+    }));
 
     // Fundo da arena. O ARQUIVO vem do manifest ("mapa"); assim dá para trocar
     // de mapa só editando o JSON, sem mexer no código. Se o campo faltar, usa

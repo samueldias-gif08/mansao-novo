@@ -150,8 +150,7 @@ async function testar() {
     ativar(teclasOp.projetil);
     tecla(teclasOp.pula, false);
     ok(op.x === presa.x && op.y === CHAO_Y && !jogo.projeteis.length, slot + " andar, pular e atacar travados");
-    jogo.paineisCombate.atualizar(true, jogo.p1, jogo.p2);
-    ok(jogo.paineisCombate.recargas[slot].soco.textContent.includes("preso"), slot + " painel indica tempo preso");
+    ok(estadoComando(jogo[slot], "soco").includes("preso"), slot + " painel indica tempo preso");
     const golpe = op.receberGolpe({ atacante: f, origemX: f.x, dano: 8, knockback: 190 });
     ok(golpe.dano === 8 && op.hp === 74, slot + " alvo preso continua vulneravel");
     PapelCombate.desenharPrisao(ctx, op);
@@ -212,8 +211,7 @@ async function testar() {
     tecla(frente, false);
     simular(2);
     ok(Math.abs(posicao().x - origem) > 20, slot + " escudo acompanha movimento");
-    jogo.paineisCombate.atualizar(true, jogo.p1, jogo.p2);
-    ok(jogo.paineisCombate.recargas[slot].provoca.textContent.includes("24 PV"), slot + " painel mostra resistencia");
+    ok(estadoComando(jogo[slot], "provoca").includes("24 PV"), slot + " painel mostra resistencia");
     ativar(TECLAS[op.slot].projetil);
     simular(43);
     ok(escudo.vida === 17 && f.hp === 82, slot + " escudo bloqueia projetil frontal");

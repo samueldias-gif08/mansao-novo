@@ -8,12 +8,15 @@
   </head>
   <body>
     <main id="palco">
-      <aside class="painel-combate painel-combate--p1" aria-labelledby="titulo-p1" hidden>
-        <h2 id="titulo-p1">JOGADOR 1</h2>
-        <dl></dl>
-      </aside>
       <div id="moldura">
         <canvas id="tela" width="960" height="540"></canvas>
+        <section id="comando-list" role="dialog" aria-modal="true" aria-labelledby="comando-titulo" hidden>
+          <header class="comando-cabecalho">
+            <div><h1 id="comando-titulo">COMANDO LIST</h1><p>Partida pausada</p></div>
+            <button type="button" data-comando-voltar>Voltar</button>
+          </header>
+          <div class="comando-colunas"></div>
+        </section>
         <!-- Aviso exibido apenas se o manifest não puder ser carregado (ex.: file:// no Chrome). -->
         <div id="aviso" class="oculto"></div>
         <section id="online" aria-label="Jogar online" hidden>
@@ -24,6 +27,11 @@
               <button id="online-voltar" type="button">Voltar</button>
             </header>
             <h1>Jogar online</h1>
+            <form id="online-servidor" class="online-servidor">
+              <label for="online-endereco">Endereço do servidor online</label>
+              <input id="online-endereco" type="url" placeholder="wss://seu-servidor" autocomplete="url" spellcheck="false">
+              <button type="submit">Conectar ao servidor</button>
+            </form>
             <div class="online-codigos">
               <div>
                 <label for="online-codigo">Meu código</label>
@@ -73,10 +81,6 @@
           </section>
         </div>
       </div>
-      <aside class="painel-combate painel-combate--p2" aria-labelledby="titulo-p2" hidden>
-        <h2 id="titulo-p2">JOGADOR 2</h2>
-        <dl></dl>
-      </aside>
     </main>
 
     <!-- Lógica do jogo, dividida em módulos. São <script> CLÁSSICOS (sem
@@ -94,6 +98,7 @@
     <script src="src/particulas.js"></script>
     <script src="src/audio.js"></script>
     <script src="src/projetil.js"></script>
+    <script src="src/suporte.js"></script>
     <script src="src/roe.js"></script>
     <script src="src/loraine.js"></script>
     <script src="src/young-fu.js"></script>

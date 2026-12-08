@@ -20,6 +20,10 @@ python -m pip install -r requirements-online.txt
 python online_server.py
 ```
 
+No Windows, `jogar-online.bat` instala essas dependências quando necessário e
+abre o backend e o jogo local. O modo local conecta a `ws://127.0.0.1:8765`,
+então serve para duas abas/jogadores no mesmo computador.
+
 ```powershell
 python serve.py
 ```

@@ -172,7 +172,7 @@ const CONFIGS = [
   },
   {
     id: "instrucoesCombate",
-    label: "Exibir instruções de combate",
+    label: "Mostrar recargas na Comando List",
     tipo: "toggle",
     get: () => CONFIG.video.instrucoesCombate,
     set: (v) => {

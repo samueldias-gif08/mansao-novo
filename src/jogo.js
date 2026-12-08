@@ -1,5 +1,11 @@
 "use strict";
 
+const OPCOES_PAUSE = ["Continuar", "Configurações", "Comando List", "Sair para o Menu"];
+
+function retanguloOpcaoPause(i) {
+  return { x: LARGURA / 2 - 220, y: 190 + i * 58, w: 440, h: 48 };
+}
+
 class Jogo {
   // musica e somUI podem ser passados pré-carregados pelo main.js (loading screen).
   // Se omitidos, cria internamente (comportamento legado).
@@ -9,8 +15,9 @@ class Jogo {
     this.recursos = recursos;
     this.catalogo = catalogo || { mapas: [] }; // (1) dados de mapas
     this.entrada = new Entrada();
-    const palco = canvas.closest("#palco");
-    this.paineisCombate = palco ? new PaineisCombate(palco, this.entrada) : null;
+    this.palco = canvas.closest("#palco");
+    const painelComandos = this.palco?.querySelector("#comando-list");
+    this.comandoList = painelComandos ? new ComandoList(painelComandos, () => this._fecharComandoList()) : null;
     this.gamepad = new GamepadNav(); // navegação por controle nos menus
     this.particulas = new Particulas();
     this.audio = new AudioFX();
@@ -75,29 +82,44 @@ class Jogo {
 
     canvas.addEventListener("click", (e) => {
       if (e.button !== 0) return;
-      if (this.tela === TELAS.MODO && this._indiceMenuCanvas(e) === 3) {
-        this.menuIndex = 3;
-        this._abrirOnline();
-        return;
-      }
       if (this.tela === TELAS.SELECT) this._clicarSelect(e);
       if (this.tela === TELAS.MAPA) this._clicarMapa(e);
+      if (this.tela === TELAS.LUTA && this.pausado && this.pauseModo === "menu") {
+        const i = this._indiceCelulaClicada(e, OPCOES_PAUSE, retanguloOpcaoPause);
+        if (i >= 0) {
+          this.pauseIndex = i;
+          this._selecionarOpcaoPause();
+        }
+      }
     });
     canvas.addEventListener("pointermove", (e) => {
-      if (this.tela === TELAS.MODO && e.pointerType === "mouse") {
-        const indice = this._indiceMenuCanvas(e);
-        this.canvas.style.cursor = indice === 3 ? "pointer" : "";
-        if (indice === 3 && this.menuIndex !== 3) {
-          this.menuIndex = 3;
+      if (this.tela === TELAS.LUTA && this.pausado && this.pauseModo === "menu") {
+        const i = this._indiceCelulaClicada(e, OPCOES_PAUSE, retanguloOpcaoPause);
+        this.canvas.style.cursor = i < 0 ? "" : "pointer";
+        if (i >= 0 && i !== this.pauseIndex) {
+          this.pauseIndex = i;
           this.somUI.tocar("navegar");
         }
         return;
       }
+      if (this.tela === TELAS.MODO && e.pointerType === "mouse") {
+        this.canvas.style.cursor = "";
+        return;
+      }
       if (this.tela !== TELAS.SELECT || e.pointerType !== "mouse") return;
       const S = this.select;
-      const indice = this._indiceCelulaClicada(e, SELECT_CELULAS, (i) => this._retCelulaSelect(i));
-      this.canvas.style.cursor = indice < 0 || S.saindo > 0 ? "" : "pointer";
       const slot = this.online?.ativo ? this.online.slot : this.confirmado.p1 ? "p2" : "p1";
+      if (S.suporte[slot] != null) {
+        const i = this._indiceCelulaClicada(e, NOMES_SUPORTE, (indice) => retanguloSuporte(indice, slot));
+        this.canvas.style.cursor = i < 0 ? "" : "pointer";
+        if (i >= 0 && i !== S.suporte[slot]) {
+          S.suporte[slot] = i;
+          this.somUI.tocar("personagem");
+        }
+        return;
+      }
+      const indice = this._indiceSelectNoPonteiro(e, slot);
+      this.canvas.style.cursor = indice < 0 || S.saindo > 0 ? "" : "pointer";
       if (indice >= 0 && !this.confirmado[slot] && S.saindo === 0 && this._alterarCursorSelect(slot, indice)) {
         if (this.online?.ativo) this.online.escolher(false, indice);
         S.timer = TEMPO_SELECT;
@@ -144,12 +166,17 @@ class Jogo {
     this.p2.oponente = this.p1;
     this.p1.facing = 1;
     this.p2.facing = -1;
-    this.paineisCombate?.definirLutador("p1", this.p1.perfil);
-    this.paineisCombate?.definirLutador("p2", this.p2.perfil);
+    for (const f of [this.p1, this.p2]) {
+      const id = this.escolhaSuporte?.[f.slot];
+      if (COMISSAO.includes(f.personagem) && Object.hasOwn(SUPORTES_COMISSAO, id))
+        f.suporteComissao = new SuporteComissao(f, id);
+    }
   }
 
   _iniciarRound() {
     this.projeteis.length = 0;
+    this.p1.suporteComissao?.reiniciar();
+    this.p2.suporteComissao?.reiniciar();
     this.particulas.limpar();
     this.hitStop = 0;
     this.shake = 0;
@@ -276,10 +303,8 @@ class Jogo {
       const dt = Math.min(0.05, dtReal);
 
       if (!this.online?.atualizar(dt, agora)) this._atualizar(dt);
+      this._sincronizarInterfacePartida();
       this._ajustarCanvasSelecao(dtReal);
-      this.paineisCombate?.atualizar(
-        CONFIG.video.instrucoesCombate && this.tela === TELAS.LUTA, this.p1, this.p2,
-      );
       this._desenhar();
       this._desenharFlashGlobal(dt); // clarão de transição sobre QUALQUER tela
       if (this.menuCorteT0 != null) {
@@ -451,6 +476,10 @@ class Jogo {
       // é cancelado antes que qualquer um aplique dano/arremesso.
       this._resolverThrowTech();
       this._resolverGolpes();
+      if (this.faseRound === "lutando") {
+        this.p1.suporteComissao?.atualizar(dt);
+        this.p2.suporteComissao?.atualizar(dt);
+      }
       this.p1.pedra?.atualizar(dt);
       this.p2.pedra?.atualizar(dt);
       this.p1.papel?.atualizar(dt);
@@ -738,8 +767,6 @@ class Jogo {
         // 2 Jogadores → direto para seleção de personagem.
         this.modo = "2p";
         this._iniciarSelect();
-      } else if (this.menuIndex === 3) {
-        this._abrirOnline(false);
       } else {
         // Configurações.
         this.telaAnteriorConfig = TELAS.MODO;
@@ -747,13 +774,6 @@ class Jogo {
         this.tela = TELAS.CONFIG;
       }
     }
-  }
-
-  _indiceMenuCanvas(evento) {
-    const area = this.canvas.getBoundingClientRect();
-    const x = (evento.clientX - area.left) * LARGURA / area.width;
-    const y = (evento.clientY - area.top) * ALTURA / area.height;
-    return x >= 22 && x <= 350 && y >= 242 && y <= 485 ? Math.floor((y - 242) / 63) : -1;
   }
 
   _abrirOnline(som = true) {
@@ -797,12 +817,16 @@ class Jogo {
      ========================================================================= */
   _iniciarSelect() {
     this.escolha = { p1: 0, p2: 1 };
+    this.escolhaSuporte = { p1: null, p2: null };
     this.confirmado = { p1: false, p2: false };
     this.select = {
       cursor: { p1: 0, p2: 1 }, // célula sob cada cursor (índice em SELECT_CELULAS)
       prevCursor: { p1: 0, p2: 1 },
       trans: { p1: 1, p2: 1 },
       flash: { p1: 0, p2: 0 }, // s restantes do glitch de confirmação
+      clicadoComissao: {},
+      comissaoAberta: {},
+      suporte: {},
       intro: 0.7, // s restantes da animação de entrada (cortinas + flash)
       timer: TEMPO_SELECT, // contagem regressiva ("insira uma ficha")
       saindo: 0, // s restantes do selo "PRONTOS!" antes de ir ao mapa
@@ -817,6 +841,8 @@ class Jogo {
     S.prevCursor[slot] = S.cursor[slot];
     S.cursor[slot] = indice;
     S.trans[slot] = 0;
+    delete S.clicadoComissao?.[slot];
+    if (!COMISSAO.includes(SELECT_CELULAS[indice]?.pers)) delete S.comissaoAberta?.[slot];
     return true;
   }
 
@@ -824,11 +850,29 @@ class Jogo {
     const cols = SELECT_COLS,
       linhas = SELECT_LINHAS,
       n = SELECT_CELULAS.length;
-    const i = this.select.cursor[slot];
+    const S = this.select;
+    const i = S.cursor[slot];
     const col = i % cols,
       lin = Math.floor(i / cols);
-    const horizontal = Number(Boolean(this.entrada.borda(kr) || gp?.right))
-      - Number(Boolean(this.entrada.borda(kl) || gp?.left));
+    const membro = COMISSAO.indexOf(SELECT_CELULAS[i]?.pers);
+    const foco = S.comissaoPonteiro;
+    const setasNoGrupo = foco && S.comissaoAberta[foco] && !this.confirmado[foco];
+    const teclaLateral = (padrao, seta) => {
+      if (setasNoGrupo && foco === slot && this.entrada.borda(seta)) return true;
+      return (padrao !== seta || !setasNoGrupo) && this.entrada.borda(padrao);
+    };
+    const direita = teclaLateral(kr, "ArrowRight") || gp?.right;
+    const esquerda = teclaLateral(kl, "ArrowLeft") || gp?.left;
+    const horizontal = Number(Boolean(direita)) - Number(Boolean(esquerda));
+    if (S.suporte[slot] != null) {
+      if (!horizontal) return false;
+      S.suporte[slot] = (S.suporte[slot] + horizontal + NOMES_SUPORTE.length) % NOMES_SUPORTE.length;
+      return true;
+    }
+    if (horizontal && S.comissaoAberta[slot] && membro >= 0) {
+      const proximo = (membro + horizontal + COMISSAO.length) % COMISSAO.length;
+      return this._alterarCursorSelect(slot, PERSONAGENS.indexOf(COMISSAO[proximo]));
+    }
     if (horizontal) return this._alterarCursorSelect(slot, (i + horizontal + n) % n);
     const vertical = Number(Boolean(this.entrada.borda(kd) || gp?.down))
       - Number(Boolean(this.entrada.borda(ku) || gp?.up));
@@ -840,7 +884,13 @@ class Jogo {
 
   _confirmarSelect(slot) {
     const S = this.select;
+    if (this._abrirComissao(slot)) return;
     const cel = SELECT_CELULAS[S.cursor[slot]];
+    if (COMISSAO.includes(cel.pers)) {
+      if (this._abrirSuporte(slot)) return;
+      this.escolhaSuporte[slot] = NOMES_SUPORTE[S.suporte[slot]];
+      delete S.suporte[slot];
+    }
     let idx;
     if (cel.tipo === "pers") {
       idx = PERSONAGENS.indexOf(cel.pers);
@@ -886,21 +936,73 @@ class Jogo {
     });
   }
 
+  _indiceSelectNoPonteiro(evento, slot) {
+    const atual = SELECT_CELULAS[this.select.cursor[slot]]?.pers;
+    if (COMISSAO.includes(atual) && this.select.comissaoAberta[slot]) {
+      const agora = performance.now();
+      const membro = this._indiceCelulaClicada(evento, COMISSAO,
+        (i) => retanguloComissao(i, slot, this.select.comissaoAberta[slot], agora));
+      if (membro >= 0) return SELECT_CELULAS.findIndex((cel) => cel.pers === COMISSAO[membro]);
+      const miniatura = this._indiceCelulaClicada(evento, COMISSAO, retanguloMiniaturaComissao);
+      if (miniatura >= 0) return PERSONAGENS.indexOf(COMISSAO[miniatura]);
+    }
+    if (this._indiceCelulaClicada(evento, [COMISSAO], retanguloGrupoComissao) >= 0) {
+      return COMISSAO.includes(atual) ? this.select.cursor[slot] : PERSONAGENS.indexOf(COMISSAO[0]);
+    }
+    return this._indiceCelulaClicada(evento, SELECT_CELULAS, (i) => this._retCelulaSelect(i));
+  }
+
+  _abrirSuporte(slot) {
+    if (this.select.suporte[slot] != null) return false;
+    this.select.suporte[slot] = 0;
+    this.somUI.tocar("personagem");
+    return true;
+  }
+
+  _abrirComissao(slot) {
+    const S = this.select;
+    if (!COMISSAO.includes(SELECT_CELULAS[S.cursor[slot]]?.pers) || S.comissaoAberta[slot]) return false;
+    S.comissaoAberta[slot] = performance.now();
+    S.timer = TEMPO_SELECT;
+    this.somUI.tocar("personagem");
+    return true;
+  }
+
   _clicarSelect(evento) {
     const S = this.select;
     if (S.saindo > 0) return;
-    if (this.online?.ativo) {
-      const i = this._indiceCelulaClicada(evento, SELECT_CELULAS, (indice) => this._retCelulaSelect(indice));
-      if (i >= 0) this.online.escolher(false, i);
+    const slot = this.online?.ativo ? this.online.slot : this.confirmado.p1 ? "p2" : "p1";
+    if (this.confirmado[slot]) return;
+    if (S.suporte[slot] != null) {
+      const indiceSuporte = this._indiceCelulaClicada(evento, NOMES_SUPORTE, (i) => retanguloSuporte(i, slot));
+      if (indiceSuporte >= 0) {
+        S.suporte[slot] = indiceSuporte;
+        if (this.online?.ativo) this.online.escolher(true);
+        else this._confirmarSelect(slot);
+      }
       return;
     }
-
-    const slot = this.confirmado.p1 ? "p2" : "p1";
-    if (this.confirmado[slot]) return;
-
-    const indice = this._indiceCelulaClicada(evento, SELECT_CELULAS, (i) => this._retCelulaSelect(i));
-    if (indice === -1) return;
-
+    const indice = this._indiceSelectNoPonteiro(evento, slot);
+    if (indice < 0) return;
+    const membro = COMISSAO.includes(SELECT_CELULAS[indice].pers);
+    if (membro && !S.comissaoAberta[slot]) {
+      this._alterarCursorSelect(slot, indice);
+      this._abrirComissao(slot);
+      S.comissaoPonteiro = slot;
+      return;
+    }
+    if (membro && S.clicadoComissao[slot] !== indice) {
+      this._alterarCursorSelect(slot, indice);
+      S.clicadoComissao[slot] = indice;
+      S.timer = TEMPO_SELECT;
+      this.somUI.tocar("personagem");
+      if (this.online?.ativo) this.online.escolher(false, indice);
+      return;
+    }
+    if (this.online?.ativo) {
+      this.online.escolher(membro, indice);
+      return;
+    }
     this._alterarCursorSelect(slot, indice);
     this._confirmarSelect(slot);
     S.timer = TEMPO_SELECT;
@@ -929,6 +1031,12 @@ class Jogo {
 
     // ESC/B: cancela a(s) confirmação(ões) ou volta para a tela MODO.
     if (this.entrada.voltar || gp.back) {
+      const suportesAbertos = Object.keys(S.suporte);
+      if (suportesAbertos.length) {
+        delete S.suporte[suportesAbertos.at(-1)];
+        this.somUI.tocar("voltar");
+        return;
+      }
       if (this.confirmado.p1 || this.confirmado.p2) {
         this.confirmado.p1 = false;
         this.confirmado.p2 = false;
@@ -1009,17 +1117,6 @@ class Jogo {
           houveInput = true;
           this._confirmarSelect("p2");
         }
-      }
-    }
-
-    // Contagem regressiva de "ficha": reinicia a cada input; ao zerar, auto-confirma.
-    if (houveInput) {
-      S.timer = TEMPO_SELECT;
-    } else {
-      S.timer = Math.max(0, S.timer - dt);
-      if (S.timer === 0) {
-        if (!this.confirmado.p1) this._confirmarSelect("p1");
-        else if (!this.confirmado.p2) this._confirmarSelect("p2");
       }
     }
 
@@ -1173,14 +1270,27 @@ class Jogo {
     }
   }
 
-  // --- Menu de PAUSE: Continuar / Configurações / Sair para o menu ---
+  _sincronizarInterfacePartida() {
+    const partida = this.tela === TELAS.LUTA ||
+      (this.tela === TELAS.CONFIG && this.pausado && this.telaAnteriorConfig === TELAS.LUTA);
+    this.palco?.classList.toggle("em-partida", partida);
+    if (this.comandoList && !this.comandoList.painel.hidden
+        && (!partida || !this.pausado || this.pauseModo !== "comandos")) this.comandoList.fechar();
+  }
+
   _atualizarPause() {
+    if (this.pauseModo === "comandos") {
+      if (this.entrada.voltar) this._fecharComandoList();
+      else if (this.entrada.borda("ArrowUp") || this.entrada.borda("KeyW")) this.comandoList?.rolar(-64);
+      else if (this.entrada.borda("ArrowDown") || this.entrada.borda("KeyS")) this.comandoList?.rolar(64);
+      return;
+    }
     if (this.pauseModo === "confirmarSair") {
       this._atualizarPauseConfirmar();
       return;
     }
 
-    const opcoes = 3; // 0 Continuar, 1 Configurações, 2 Sair
+    const opcoes = OPCOES_PAUSE.length;
     const ant = this.pauseIndex;
     if (this.entrada.borda("KeyW") || this.entrada.borda("ArrowUp"))
       this.pauseIndex = (this.pauseIndex + opcoes - 1) % opcoes;
@@ -1188,31 +1298,42 @@ class Jogo {
       this.pauseIndex = (this.pauseIndex + 1) % opcoes;
     if (this.pauseIndex !== ant) this.somUI.tocar("navegar");
 
-    // ESC retoma a luta.
-    if (this.entrada.voltar) {
-      this.somUI.tocar("voltar");
-      this.pausado = false;
-      return;
-    }
+    if (this.entrada.voltar) this._retomarPartida();
+    else if (this.entrada.confirmar) this._selecionarOpcaoPause();
+  }
 
-    if (this.entrada.confirmar) {
-      if (this.pauseIndex === 0) {
-        // Continuar.
-        this.somUI.tocar("voltar");
-        this.pausado = false;
-      } else if (this.pauseIndex === 1) {
-        // Configurações: reaproveita a tela CONFIG; ao sair dela (ESC) volta
-        // para a LUTA, que continua pausada e reabre este menu.
-        this.somUI.tocar("confirmar");
-        this.telaAnteriorConfig = TELAS.LUTA;
-        this.configIndex = 0;
-        this.tela = TELAS.CONFIG;
-      } else {
-        // Sair para o menu: pede confirmação antes.
-        this.somUI.tocar("confirmar");
-        this.pauseModo = "confirmarSair";
-        this.pauseConfirmIndex = 1; // padrão seguro: "Não"
-      }
+  _retomarPartida() {
+    this.somUI.tocar("voltar");
+    this.entrada.pressionadas.clear();
+    this.entrada.limparPendentes();
+    this.canvas.style.cursor = "";
+    if (this.online?.ativo && this.online.pausaApresentada) return this.online.retomarPartida();
+    this.pausado = false;
+  }
+
+  _fecharComandoList() {
+    this.comandoList?.fechar();
+    this.pauseModo = "menu";
+    this.entrada.confirmar = false;
+    this.entrada.voltar = false;
+    this.somUI.tocar("voltar");
+    this.entrada.limparPendentes();
+  }
+
+  _selecionarOpcaoPause() {
+    if (this.pauseIndex === 0) return this._retomarPartida();
+    this.somUI.tocar("confirmar");
+    this.canvas.style.cursor = "";
+    if (this.pauseIndex === 1) {
+      this.telaAnteriorConfig = TELAS.LUTA;
+      this.configIndex = 0;
+      this.tela = TELAS.CONFIG;
+    } else if (this.pauseIndex === 2) {
+      this.pauseModo = "comandos";
+      this.comandoList?.abrir(this);
+    } else {
+      this.pauseModo = "confirmarSair";
+      this.pauseConfirmIndex = 1;
     }
   }
 
@@ -1238,7 +1359,8 @@ class Jogo {
 
     if (this.entrada.confirmar) {
       if (this.pauseConfirmIndex === 0) {
-        this._sairParaMenu(); // Sim
+        if (this.online?.ativo) this.online.sairSala();
+        else this._sairParaMenu();
       } else {
         this.somUI.tocar("voltar"); // Não
         this.pauseModo = "menu";
@@ -1651,7 +1773,8 @@ class Jogo {
         if (parede) {
           parede.atingirBarreira(transferencia ? alvo.vidaMax / 10 : p.dano, p.y ?? atual.y);
           if (p.dono.papel) p.dono.papel.estilhacar(p.x, p.y, 7);
-          p.vivo = false;
+          if (p.tipo === "carro_suporte") p.impactar();
+          else p.vivo = false;
           continue;
         }
       }
@@ -1663,7 +1786,7 @@ class Jogo {
           dano: transferencia ? alvo.vidaMax / 10 : p.dano,
           transferencia,
           knockback: p.knockback ?? 180,
-          derruba: p.tipo === "super",
+          derruba: p.tipo === "super" || p.tipo === "carro_suporte",
           origemX: p.origemImpacto ?? p.x,
         });
         p.acertou = true;
@@ -1772,6 +1895,12 @@ class Jogo {
   _encerrarRound(vencedor, porKO) {
     if (this.faseRound !== "lutando") return;
     this.faseRound = "fim";
+    for (const { suporteComissao } of [this.p1, this.p2]) {
+      if (!suporteComissao) continue;
+      suporteComissao.reiniciar();
+      this.particulas.limpar(suporteComissao);
+    }
+    this.projeteis = this.projeteis.filter((p) => p.tipo !== "carro_suporte");
     this.timerFase = 0;
     this.vencedorRound = vencedor;
     this.terminouPorKO = porKO;
@@ -1844,7 +1973,7 @@ class Jogo {
       return;
     }
     if (this.tela === TELAS.CONFIG) {
-      this._desenharFundoMansao(ctx);
+      this._desenharFundoConfig(ctx);
       this._desenharConfig(ctx);
       this._crtOverlay(ctx);
       return;
@@ -1870,9 +1999,8 @@ class Jogo {
     // Tela de LUTA — mundo com screen shake + câmera que segue a luta.
     ctx.save();
     if (this.shake > 0) {
-      const dx = (Math.random() - 0.5) * this.shake;
-      const dy = (Math.random() - 0.5) * this.shake;
-      ctx.translate(dx, dy);
+      if (!this.pausado) this.deslocamentoShake = [(Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake];
+      ctx.translate(...(this.deslocamentoShake || [0, 0]));
     }
     ctx.translate(-Math.round(this.cameraX), 0); // desloca o mundo sob a tela
     this._desenharArena(ctx);
@@ -1889,6 +2017,8 @@ class Jogo {
       this.p1.desenhar(ctx, this.debug);
       this.p2.desenhar(ctx, this.debug);
     }
+    this.p1.suporteComissao?.desenhar(ctx);
+    this.p2.suporteComissao?.desenhar(ctx);
     for (const p of this.projeteis) p.desenhar(ctx);
     this.particulas.desenhar(ctx);
     // Rótulo "TECH!" no ponto do clash de agarrão (sobe e some).
@@ -1991,9 +2121,15 @@ class Jogo {
     ctx.fillStyle = cor;
     if (daDireita) ctx.fillRect(x + (w - larguraVida), y, larguraVida, h);
     else ctx.fillRect(x, y, larguraVida, h);
-    ctx.strokeStyle = "#e8e2f0";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(x, y, w, h);
+    const bordaMetalica = ctx.createLinearGradient(0, y - 2, 0, y + h + 2);
+    bordaMetalica.addColorStop(0, "#737b85");
+    bordaMetalica.addColorStop(.3, "#f4f6f8");
+    bordaMetalica.addColorStop(.55, "#9ca4ad");
+    bordaMetalica.addColorStop(.8, "#e7e9ec");
+    bordaMetalica.addColorStop(1, "#666e78");
+    ctx.strokeStyle = bordaMetalica;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x - 1, y - 1, w + 2, h + 2);
   }
 
   // NOVO: barra de especial (mais fina, sob a vida; brilha quando cheia).
@@ -2005,17 +2141,33 @@ class Jogo {
     ctx.fillStyle = "#101830";
     ctx.fillRect(x, y, w, h);
     const lw = w * frac;
+    const corCheia = daDireita ? "#ff3458" : "#35b9ff";
+    ctx.save();
     if (cheia) {
-      const pulso = 0.6 + 0.4 * Math.sin(performance.now() / 120);
-      ctx.fillStyle = `rgba(255,226,77,${pulso})`;
+      const pulso = 0.7 + 0.3 * Math.sin(this.timerFase / 0.12);
+      ctx.fillStyle = corCheia;
+      ctx.shadowColor = corCheia;
+      ctx.shadowBlur = 7 + pulso * 9;
+      ctx.globalAlpha = 0.78 + pulso * 0.22;
     } else {
       ctx.fillStyle = "#39b6ff";
     }
     if (daDireita) ctx.fillRect(x + (w - lw), y, lw, h);
     else ctx.fillRect(x, y, lw, h);
-    ctx.strokeStyle = cheia ? "#ffe24d" : "#5a7aa0";
+    ctx.restore();
+    const bordaMetalica = ctx.createLinearGradient(0, y - 1, 0, y + h + 1);
+    bordaMetalica.addColorStop(0, "#737b85");
+    bordaMetalica.addColorStop(.35, "#e6e9ed");
+    bordaMetalica.addColorStop(.7, "#a3aab3");
+    bordaMetalica.addColorStop(1, "#646c76");
+    ctx.strokeStyle = bordaMetalica;
     ctx.lineWidth = 1;
-    ctx.strokeRect(x, y, w, h);
+    ctx.strokeRect(x - 1, y - 1, w + 2, h + 2);
+    // Terminal metálico da bateria, voltado para fora em cada lado.
+    ctx.fillStyle = "#aab1ba";
+    ctx.fillRect(daDireita ? x + w : x - 4, y + 2, 4, h - 4);
+    ctx.strokeStyle = "#e2e5e9";
+    ctx.strokeRect(daDireita ? x + w : x - 4, y + 2, 4, h - 4);
   }
 
   _pipsRounds(ctx, x, y, ganhos, daDireita) {
@@ -2050,8 +2202,8 @@ class Jogo {
       true,
     );
 
-    ctx.fillStyle = "#fff";
-    ctx.font = "bold 18px 'Segoe UI', sans-serif";
+    ctx.fillStyle = this._corPrataPause(ctx, y + h + 34, 18, false);
+    ctx.font = "300 19px 'Bahnschrift Condensed', 'Arial Narrow', sans-serif";
     ctx.textAlign = "left";
     ctx.fillText(this.p1.nome, 30, y + h + 34);
     ctx.textAlign = "right";
@@ -2080,8 +2232,8 @@ class Jogo {
 
     ctx.fillStyle = "#000";
     ctx.fillRect(LARGURA / 2 - 38, y - 4, 76, h + 8);
-    ctx.fillStyle = "#ffd34d";
-    ctx.font = "bold 30px 'Segoe UI', monospace";
+    ctx.fillStyle = this._corPrataPause(ctx, y + h - 1, 27, false);
+    ctx.font = "300 28px 'Bahnschrift Condensed', 'Arial Narrow', sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(
       String(Math.ceil(this.tempoRestante)).padStart(2, "0"),
@@ -2135,12 +2287,26 @@ class Jogo {
 
   _desenharAnuncio(ctx) {
     const mostrarLutar = this.timerFase > 0.9;
-    this._textoCentral(
-      ctx,
-      mostrarLutar ? "FIGHT!" : "ROUND " + this.roundAtual,
-      mostrarLutar ? null : this.p1.perfil.fraseEntrada || this.p2.perfil.fraseEntrada,
-      mostrarLutar ? "#36d23a" : "#ffd34d",
-    );
+    const titulo = mostrarLutar ? "FIGHT!" : "ROUND " + this.roundAtual;
+    const centroY = ALTURA / 2;
+    ctx.textAlign = "center";
+    ctx.fillStyle = "rgba(0,0,0,0.45)";
+    ctx.fillRect(0, centroY - 70, LARGURA, 140);
+    ctx.fillStyle = this._corPrataPause(ctx, centroY, mostrarLutar ? 68 : 56);
+    ctx.shadowColor = "rgba(205,216,232,.48)";
+    ctx.shadowBlur = 10;
+    ctx.font = `300 ${mostrarLutar ? 68 : 56}px 'Bahnschrift Condensed', 'Arial Narrow', sans-serif`;
+    ctx.fillText(titulo, LARGURA / 2, centroY);
+    ctx.shadowBlur = 0;
+
+    if (!mostrarLutar) {
+      const subtitulo = this.p1.perfil.fraseEntrada || this.p2.perfil.fraseEntrada;
+      if (subtitulo) {
+        ctx.fillStyle = this._corPrataPause(ctx, centroY + 42, 20, false);
+        ctx.font = "300 20px 'Bahnschrift Condensed', 'Arial Narrow', sans-serif";
+        ctx.fillText(subtitulo, LARGURA / 2, centroY + 42);
+      }
+    }
   }
 
   _desenharFimRound(ctx) {
@@ -2153,7 +2319,16 @@ class Jogo {
     if (this.vencedorRound === "p1") texto = this.p1.nome + " VENCE O ROUND";
     else if (this.vencedorRound === "p2")
       texto = this.p2.nome + " VENCE O ROUND";
-    this._textoCentral(ctx, texto, null, "#ffd34d", 40);
+    const y = ALTURA / 2;
+    ctx.fillStyle = "rgba(0,0,0,0.45)";
+    ctx.fillRect(0, y - 70, LARGURA, 140);
+    ctx.textAlign = "center";
+    ctx.font = "300 44px 'Bahnschrift Condensed', 'Arial Narrow', sans-serif";
+    ctx.fillStyle = this._corPrataPause(ctx, y, 44);
+    ctx.shadowColor = "rgba(205,216,232,.48)";
+    ctx.shadowBlur = 10;
+    ctx.fillText(texto, LARGURA / 2, y);
+    ctx.shadowBlur = 0;
   }
 
   _desenharVitoria(ctx) {
@@ -2168,14 +2343,15 @@ class Jogo {
 
     // Nome do vencedor.
     ctx.textAlign = "center";
-    ctx.font = "900 42px 'Segoe UI', sans-serif";
-    ctx.shadowColor = PALETA.ouro;
-    ctx.shadowBlur = 28;
-    ctx.fillStyle = PALETA.ouro;
+    ctx.font = "300 52px 'Bahnschrift Condensed', 'Arial Narrow', sans-serif";
+    ctx.shadowColor = "rgba(205,216,232,.48)";
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = this._corPrataPause(ctx, CY - 14, 52);
     ctx.fillText(v.nome.toUpperCase() + " VENCEU!", LARGURA / 2, CY - 14);
     ctx.shadowBlur = 0;
     if (v.perfil.fraseVitoria) {
-      ctx.font = "bold 18px 'Segoe UI', sans-serif";
+      ctx.fillStyle = this._corPrataPause(ctx, CY + 13, 20, false);
+      ctx.font = "300 20px 'Bahnschrift Condensed', 'Arial Narrow', sans-serif";
       ctx.fillText(v.perfil.fraseVitoria, LARGURA / 2, CY + 13);
     }
 
@@ -2186,17 +2362,17 @@ class Jogo {
     for (let i = 0; i < opcoes.length; i++) {
       const sel = i === this.vitoMenu;
       const piscando = sel && Math.floor(agora / 280) % 2 === 0;
-      ctx.font = sel ? "900 24px 'Segoe UI', sans-serif" : "bold 20px 'Segoe UI', sans-serif";
-      ctx.fillStyle = sel ? (piscando ? PALETA.ouro : "#ffffff") : PALETA.textoFraco;
-      ctx.shadowColor = sel ? PALETA.ouro : "transparent";
-      ctx.shadowBlur = sel ? 18 : 0;
+      ctx.font = `300 ${sel ? 28 : 24}px 'Bahnschrift Condensed', 'Arial Narrow', sans-serif`;
+      ctx.fillStyle = this._corPrataPause(ctx, opcoesY[i], sel ? 28 : 24, sel && piscando);
+      ctx.shadowColor = sel ? "rgba(205,216,232,.48)" : "transparent";
+      ctx.shadowBlur = sel ? 12 : 0;
       ctx.fillText((sel ? "► " : "  ") + opcoes[i], LARGURA / 2, opcoesY[i]);
     }
     ctx.shadowBlur = 0;
 
     // Dica de navegação no rodapé.
-    ctx.fillStyle = "rgba(155,144,181,0.55)";
-    ctx.font = "13px 'Segoe UI', sans-serif";
+    ctx.fillStyle = this._corPrataPause(ctx, ALTURA - 16, 15, false);
+    ctx.font = "300 16px 'Bahnschrift Condensed', 'Arial Narrow', sans-serif";
     ctx.fillText("W / S para navegar   •   ENTER confirma   •   ESC volta ao menu", LARGURA / 2, ALTURA - 16);
   }
 
@@ -2397,12 +2573,44 @@ class Jogo {
     ctx.restore();
   }
 
+  _desenharFundoConfig(ctx) {
+    const img = this.recursos.fundoConfigMansao;
+    if (img) ctx.drawImage(img, 0, 0, LARGURA, ALTURA);
+    else this._desenharFundoMansao(ctx);
+
+    ctx.save();
+    const sombra = ctx.createLinearGradient(0, 0, LARGURA, ALTURA);
+    sombra.addColorStop(0, "rgba(7,4,14,.58)");
+    sombra.addColorStop(.52, "rgba(7,4,14,.43)");
+    sombra.addColorStop(1, "rgba(7,4,14,.72)");
+    ctx.fillStyle = sombra;
+    ctx.fillRect(0, 0, LARGURA, ALTURA);
+    const vinheta = ctx.createRadialGradient(LARGURA / 2, ALTURA / 2, 90,
+      LARGURA / 2, ALTURA / 2, 620);
+    vinheta.addColorStop(0, "rgba(8,5,14,0)");
+    vinheta.addColorStop(1, "rgba(8,5,14,.56)");
+    ctx.fillStyle = vinheta;
+    ctx.fillRect(0, 0, LARGURA, ALTURA);
+    ctx.restore();
+  }
+
   // ---- Tela de configurações -----------------------------------------------
+  _corPrataPause(ctx, y, altura, destaque = true) {
+    const gradiente = ctx.createLinearGradient(0, y - altura, 0, y);
+    gradiente.addColorStop(0, destaque ? "#7d858f" : "#626a74");
+    gradiente.addColorStop(.28, destaque ? "#f7f8fa" : "#b8bec6");
+    gradiente.addColorStop(.52, destaque ? "#aeb5be" : "#858d97");
+    gradiente.addColorStop(.76, destaque ? "#ffffff" : "#c7cbd1");
+    gradiente.addColorStop(1, destaque ? "#747c86" : "#707781");
+    return gradiente;
+  }
+
   // Overlay do menu de PAUSE sobre a luta congelada.
   _desenharPause(ctx) {
     // Escurece a cena.
     ctx.fillStyle = "rgba(8,6,16,0.66)";
     ctx.fillRect(0, 0, LARGURA, ALTURA);
+    if (this.pauseModo === "comandos") return;
 
     if (this.pauseModo === "confirmarSair") {
       this._desenharPauseConfirmar(ctx);
@@ -2410,29 +2618,25 @@ class Jogo {
     }
 
     ctx.textAlign = "center";
-    ctx.fillStyle = "#ffd34d";
-    ctx.font = "bold 52px 'Segoe UI', sans-serif";
+    ctx.fillStyle = this._corPrataPause(ctx, 150, 52);
+    ctx.font = "300 52px 'Bahnschrift Condensed', 'Arial Narrow', sans-serif";
     ctx.fillText("PAUSA", LARGURA / 2, 150);
 
-    const opcoes = ["Continuar", "Configurações", "Sair para o Menu"];
-    const itemH = 64;
-    const startY = 250;
-    for (let i = 0; i < opcoes.length; i++) {
+    for (let i = 0; i < OPCOES_PAUSE.length; i++) {
       const sel = i === this.pauseIndex;
-      const cy = startY + i * itemH;
+      const { x, y, w, h } = retanguloOpcaoPause(i);
+      const cy = y + h / 2;
       if (sel) {
         ctx.fillStyle = "rgba(255,211,77,0.12)";
-        ctx.fillRect(LARGURA / 2 - 220, cy - 26, 440, 48);
+        ctx.fillRect(x, y, w, h);
       }
-      ctx.fillStyle = sel ? "#ffd34d" : "#cfc6e0";
-      ctx.font = sel
-        ? "bold 30px 'Segoe UI', sans-serif"
-        : "26px 'Segoe UI', sans-serif";
-      ctx.fillText(sel ? `▸  ${opcoes[i]}  ◂` : opcoes[i], LARGURA / 2, cy + 6);
+      ctx.fillStyle = this._corPrataPause(ctx, cy + 6, sel ? 30 : 26, sel);
+      ctx.font = `${sel ? 400 : 300} ${sel ? 30 : 26}px 'Bahnschrift Condensed', 'Arial Narrow', sans-serif`;
+      ctx.fillText(sel ? `▸  ${OPCOES_PAUSE[i]}  ◂` : OPCOES_PAUSE[i], LARGURA / 2, cy + 6);
     }
 
-    ctx.fillStyle = "#9b90b5";
-    ctx.font = "16px 'Segoe UI', sans-serif";
+    ctx.fillStyle = this._corPrataPause(ctx, 478, 16, false);
+    ctx.font = "300 16px 'Bahnschrift Condensed', 'Arial Narrow', sans-serif";
     ctx.fillText(
       "W/S ou ↑/↓ navega  •  ENTER confirma  •  ESC retoma",
       LARGURA / 2,
@@ -2442,66 +2646,39 @@ class Jogo {
 
   // Caixa de confirmação "Sair da partida?".
   _desenharPauseConfirmar(ctx) {
-    const bw = 540,
-      bh = 230;
-    const bx = LARGURA / 2 - bw / 2;
-    const by = ALTURA / 2 - bh / 2;
-
-    ctx.fillStyle = "rgba(20,16,38,0.96)";
-    ctx.fillRect(bx, by, bw, bh);
-    ctx.strokeStyle = "#ffd34d";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(bx, by, bw, bh);
-
+    const by = ALTURA / 2 - 115;
     ctx.textAlign = "center";
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 30px 'Segoe UI', sans-serif";
-    ctx.fillText("Sair da partida?", LARGURA / 2, by + 64);
+    ctx.fillStyle = this._corPrataPause(ctx, by + 48, 30);
+    ctx.font = "300 30px 'Bahnschrift Condensed', 'Arial Narrow', sans-serif";
+    ctx.fillText("Sair da partida?", LARGURA / 2, by + 48);
 
-    ctx.fillStyle = "#9b90b5";
-    ctx.font = "18px 'Segoe UI', sans-serif";
-    ctx.fillText("O progresso da luta será perdido.", LARGURA / 2, by + 100);
+    ctx.fillStyle = this._corPrataPause(ctx, by + 84, 18, false);
+    ctx.font = "300 18px 'Bahnschrift Condensed', 'Arial Narrow', sans-serif";
+    ctx.fillText("O progresso da luta será perdido.", LARGURA / 2, by + 84);
 
     const labels = ["Sim", "Não"];
-    const bwBtn = 160,
-      bhBtn = 52;
-    const gap = 40;
-    const totalW = bwBtn * 2 + gap;
-    const startX = LARGURA / 2 - totalW / 2;
-    const btnY = by + bh - 78;
+    const centros = [LARGURA / 2 - 90, LARGURA / 2 + 90];
+    const yOpcoes = by + 151;
     for (let i = 0; i < 2; i++) {
       const sel = i === this.pauseConfirmIndex;
-      const x = startX + i * (bwBtn + gap);
-      ctx.fillStyle = sel
-        ? i === 0
-          ? "rgba(224,48,32,0.30)"
-          : "rgba(54,210,58,0.22)"
-        : "rgba(255,255,255,0.05)";
-      ctx.fillRect(x, btnY, bwBtn, bhBtn);
-      ctx.strokeStyle = sel ? (i === 0 ? "#e03020" : "#36d23a") : "#5a5070";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(x, btnY, bwBtn, bhBtn);
-      ctx.fillStyle = sel ? "#ffffff" : "#cfc6e0";
-      ctx.font = sel
-        ? "bold 24px 'Segoe UI', sans-serif"
-        : "22px 'Segoe UI', sans-serif";
-      ctx.fillText(labels[i], x + bwBtn / 2, btnY + bhBtn / 2 + 8);
+      ctx.fillStyle = this._corPrataPause(ctx, yOpcoes, 26, sel);
+      ctx.font = `${sel ? 400 : 300} 26px 'Bahnschrift Condensed', 'Arial Narrow', sans-serif`;
+      ctx.fillText(sel ? `‹  ${labels[i]}  ›` : labels[i], centros[i], yOpcoes);
     }
 
-    ctx.fillStyle = "#9b90b5";
-    ctx.font = "15px 'Segoe UI', sans-serif";
+    ctx.fillStyle = this._corPrataPause(ctx, by + 206, 15, false);
+    ctx.font = "300 15px 'Bahnschrift Condensed', 'Arial Narrow', sans-serif";
     ctx.fillText(
       "←/→ escolhe  •  ENTER confirma  •  ESC cancela",
       LARGURA / 2,
-      by + bh + 28,
+      by + 206,
     );
   }
 
   _desenharConfig(ctx) {
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#ffd34d";
-    ctx.font = "bold 48px 'Segoe UI', sans-serif";
-    ctx.fillText("CONFIGURAÇÕES", LARGURA / 2, 110);
+    const visual = (this.menuVisual ??= new MenuVisual());
+    visual.desenharTextoOpcao(ctx, "CONFIGURAÇÕES", LARGURA / 2, 104,
+      true, 1, 43, .82, "center", 760);
 
     const itemH = 72;
     const startY = 164;
@@ -2514,17 +2691,17 @@ class Jogo {
 
       // Fundo do item selecionado.
       if (sel) {
-        ctx.fillStyle = "rgba(255,211,77,0.10)";
+        ctx.fillStyle = "rgba(190,35,57,0.20)";
         ctx.fillRect(LARGURA / 2 - 360, cy - 30, 720, 58);
+        ctx.strokeStyle = "rgba(229,87,105,.72)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(LARGURA / 2 - 360, cy - 30, 720, 58);
       }
 
       // Label.
-      ctx.fillStyle = sel ? "#ffd34d" : "#cfc6e0";
-      ctx.font = sel
-        ? "bold 22px 'Segoe UI', sans-serif"
-        : "20px 'Segoe UI', sans-serif";
-      ctx.textAlign = "right";
-      ctx.fillText(item.label, LARGURA / 2 - sliderW / 2 - 24, cy + 6);
+      visual.desenharTextoOpcao(ctx, item.label,
+        LARGURA / 2 - sliderW / 2 - 24, cy + 6, sel, 1,
+        sel ? 21 : 19, sel ? .78 : .14, "right", 245);
 
       if (item.tipo === "slider") {
         const val = item.get();
@@ -2534,59 +2711,47 @@ class Jogo {
         // Trilha.
         ctx.fillStyle = "#1a1430";
         ctx.fillRect(sx, cy - 8, sliderW, 16);
-        ctx.strokeStyle = sel ? "#ffd34d" : "#5a5070";
+        ctx.strokeStyle = sel ? "#db5368" : "#827d8c";
         ctx.lineWidth = 2;
         ctx.strokeRect(sx, cy - 8, sliderW, 16);
 
         // Preenchimento.
-        ctx.fillStyle = sel ? "#ffd34d" : "#7a60cc";
+        const preenchimento = ctx.createLinearGradient(sx, cy - 8, sx, cy + 8);
+        preenchimento.addColorStop(0, sel ? "#f0a2ac" : "#b5aebe");
+        preenchimento.addColorStop(.48, sel ? "#c52b46" : "#77727f");
+        preenchimento.addColorStop(1, sel ? "#70172b" : "#47434f");
+        ctx.fillStyle = preenchimento;
         ctx.fillRect(sx, cy - 8, sliderW * frac, 16);
 
         // Alça.
         const hx = sx + sliderW * frac;
-        ctx.fillStyle = sel ? "#fff" : "#cfc6e0";
+        ctx.fillStyle = sel ? "#f7e9e9" : "#cbc7d0";
+        ctx.strokeStyle = "#3b1b27";
+        ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(hx, cy, 11, 0, Math.PI * 2);
         ctx.fill();
+        ctx.stroke();
 
         // Setas e percentual.
-        ctx.textAlign = "left";
-        ctx.fillStyle = sel ? "#ffd34d" : "#9b90b5";
-        ctx.font = sel
-          ? "bold 20px 'Segoe UI', sans-serif"
-          : "18px 'Segoe UI', sans-serif";
         const pct = Math.round(val * 100) + "%";
-        ctx.fillText(sel ? `◀  ${pct}  ▶` : pct, sx + sliderW + 18, cy + 7);
+        visual.desenharTextoOpcao(ctx, sel ? `◀  ${pct}  ▶` : pct,
+          sx + sliderW + 18, cy + 7, sel, 1, sel ? 19 : 17,
+          sel ? .78 : .12, "left", 130);
       } else if (item.tipo === "toggle") {
         const ligado = item.get();
-        ctx.textAlign = "left";
         const tx = LARGURA / 2 - sliderW / 2;
-        ctx.fillStyle = ligado ? "#36d23a" : "#e03020";
-        ctx.font = sel
-          ? "bold 22px 'Segoe UI', sans-serif"
-          : "20px 'Segoe UI', sans-serif";
-        ctx.fillText(
-          ligado
-            ? sel
-              ? "◀  LIGADO  ▶"
-              : "LIGADO"
-            : sel
-              ? "◀  DESLIGADO  ▶"
-              : "DESLIGADO",
-          tx,
-          cy + 7,
-        );
+        const texto = ligado
+          ? sel ? "◀  LIGADO  ▶" : "LIGADO"
+          : sel ? "◀  DESLIGADO  ▶" : "DESLIGADO";
+        visual.desenharTextoOpcao(ctx, texto, tx, cy + 7, sel, 1,
+          sel ? 20 : 18, ligado ? (sel ? .78 : .12) : .42, "left", 240);
       }
     }
 
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#9b90b5";
-    ctx.font = "16px 'Segoe UI', sans-serif";
-    ctx.fillText(
+    visual.desenharTextoOpcao(ctx,
       "W/S ou ↑/↓ para navegar  •  ←/→ para ajustar  •  ESC volta",
-      LARGURA / 2,
-      468,
-    );
+      LARGURA / 2, 468, false, .86, 13, .05, "center", 900);
   }
 
   _desenharModo(ctx) {
@@ -2955,11 +3120,16 @@ class Jogo {
     ctx.scale(escalaVS, escalaVS);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.lineWidth = 8;
-    ctx.strokeStyle = "#1a0a14";
-    ctx.font = "900 120px 'Segoe UI', monospace";
-    ctx.strokeText("VS", 0, 0);
-    ctx.fillStyle = "#e03020";
+    const prataVS = ctx.createLinearGradient(0, -62, 0, 62);
+    prataVS.addColorStop(0, "#747c86");
+    prataVS.addColorStop(.25, "#f7f8fa");
+    prataVS.addColorStop(.5, "#aeb5be");
+    prataVS.addColorStop(.76, "#ffffff");
+    prataVS.addColorStop(1, "#747c86");
+    ctx.shadowColor = "rgba(205,216,232,.48)";
+    ctx.shadowBlur = 12;
+    ctx.font = "300 120px 'Bahnschrift Condensed', 'Arial Narrow', sans-serif";
+    ctx.fillStyle = prataVS;
     ctx.fillText("VS", 0, 0);
     if (flashVS > 0) {
       ctx.globalAlpha = flashVS;
@@ -2979,8 +3149,16 @@ class Jogo {
       ctx.translate(LARGURA / 2, 150);
       ctx.scale(escR, escR);
       ctx.textAlign = "center";
-      ctx.fillStyle = "#ffd34d";
-      ctx.font = "bold 46px 'Segoe UI', monospace";
+      const prataRound = ctx.createLinearGradient(0, -25, 0, 25);
+      prataRound.addColorStop(0, "#747c86");
+      prataRound.addColorStop(.25, "#f7f8fa");
+      prataRound.addColorStop(.5, "#aeb5be");
+      prataRound.addColorStop(.76, "#ffffff");
+      prataRound.addColorStop(1, "#747c86");
+      ctx.fillStyle = prataRound;
+      ctx.shadowColor = "rgba(205,216,232,.42)";
+      ctx.shadowBlur = 8;
+      ctx.font = "300 46px 'Bahnschrift Condensed', 'Arial Narrow', sans-serif";
       ctx.fillText("ROUND " + this.roundAtual, 0, 0);
       ctx.restore();
     }

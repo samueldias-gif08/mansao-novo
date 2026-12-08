@@ -1,4 +1,5 @@
 {
+  "comandos": {"acoes": {"soco": {"nome": "Névoa de 1 segundo", "categoria": "Ataques especiais"}, "especial": {"nome": "Vento de atração", "categoria": "Ataques especiais"}, "provoca": {"nome": "Névoa na tela toda", "categoria": "Ataques especiais"}}},
   "nome": "YOUNG FU",
   "retrato": "young-fu-retrato.png",
   "ficha": {

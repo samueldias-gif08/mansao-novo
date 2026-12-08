@@ -122,8 +122,7 @@ async function testar() {
     const dano = f.receberGolpe({ atacante: op, origemX: op.x, knockback: 0, dano: 20 });
     ok(dano.bloqueado && f.hp === f.vidaMax - 3, slot + " defesa corporal sem escudo");
     tecla(defende, false);
-    jogo.paineisCombate.atualizar(true, jogo.p1, jogo.p2);
-    ok(jogo.paineisCombate.recargas[slot].soco.textContent.endsWith(" s"), slot + " painel de retorno");
+    ok(estadoComando(jogo[slot], "soco").endsWith(" s"), slot + " painel de retorno");
     const x = f.x;
     tecla(extremo, true);
     simular(17);

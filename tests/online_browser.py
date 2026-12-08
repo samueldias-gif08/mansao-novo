@@ -76,9 +76,7 @@ async def teste():
         b = await stack.enter_async_context(navegador(url))
         for nav in (a, b):
             servidor = json.dumps(os.getenv("ONLINE_TEST_SERVER", "ws://127.0.0.1:8765"))
-            await nav.executar(f"""window.MANSAO_ONLINE_URL = {servidor};
-                window.dispatchEvent(new KeyboardEvent('keydown', {{code:'Enter'}}));
-                window.dispatchEvent(new KeyboardEvent('keyup', {{code:'Enter'}})); true""")
+            await nav.executar(f"window.MANSAO_ONLINE_URL = {servidor}; jogoTeste._abrirOnline(false); true")
             await nav.esperar("Boolean(cliente.jogoTeste.online?.codigo)")
         codigo = await a.executar("jogoTeste.online.codigo")
         exigir(len(codigo) == 6 and codigo != await b.executar("jogoTeste.online.codigo"),
@@ -109,6 +107,19 @@ async def teste():
             await nav.esperar('cliente.jogoTeste.faseRound === "lutando" && cliente.jogoTeste.online.sim?.quadro > 100')
         exigir(await a.executar("jogoTeste.online.slot") == "p1" and
                await b.executar("jogoTeste.online.slot") == "p2", "VS e início com os lados corretos")
+        await a.executar("window.dispatchEvent(new KeyboardEvent('keydown', {code:'Escape'})); true")
+        for nav in (a, b):
+            await nav.esperar("cliente.jogoTeste.pausado")
+        quadro = await a.executar("jogoTeste.online.sim.quadro")
+        await b.executar("jogoTeste.pauseIndex=2; jogoTeste._selecionarOpcaoPause(); true")
+        await b.esperar('!cliente.document.querySelector("#comando-list").hidden')
+        await asyncio.sleep(0.2)
+        exigir(await a.executar("jogoTeste.online.sim.quadro") == quadro ==
+               await b.executar("jogoTeste.online.sim.quadro"), "A Comando List congela a mesma luta nos dois navegadores")
+        await b.executar("document.querySelector('[data-comando-voltar]').click(); true")
+        await a.executar("jogoTeste.pauseIndex=0; jogoTeste._selecionarOpcaoPause(); true")
+        for nav in (a, b):
+            await nav.esperar(f"!cliente.jogoTeste.pausado && cliente.jogoTeste.online.sim.quadro > {quadro}")
         for nav, key in [(a, "KeyD"), (b, "KeyA")]:
             await nav.executar(f"window.dispatchEvent(new KeyboardEvent('keydown', {{code:'{key}'}})); true")
         await asyncio.sleep(0.7)

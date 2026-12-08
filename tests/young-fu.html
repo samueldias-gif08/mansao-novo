@@ -61,7 +61,6 @@ async function testar() {
     exigir(PERSONAGENS[jogo.escolha[slot]] === id, slot + " confirmação de " + nome);
   }
   new SelecaoVisual().desenhar(jogo, ctx, performance.now());
-  jogo.paineisCombate = new PaineisCombate(document.querySelector("#palco"), jogo.entrada);
   const dt = 1 / 60;
 
   function preparar(slot, distancia = 90) {
@@ -140,10 +139,8 @@ async function testar() {
     exigir(!f.combateNevoa.nuvem && op.hp === vida - Math.round(vida * 0.03), slot + " duração de exatamente 60 quadros");
     apertar(sopro);
     exigir(!f.combateNevoa.nuvem && f.golpeAtual !== f.combateNevoa.poderes.soco.golpe, slot + " recarga impede repetição");
-    jogo.paineisCombate.atualizar(true, jogo.p1, jogo.p2);
-    const recargas = jogo.paineisCombate.recargas[slot];
-    exigir(recargas.soco.textContent !== "Pronto" && recargas.especial.textContent === "Pronto" &&
-      jogo.paineisCombate.rotulos[slot].soco.data === "Névoa de 1 segundo", slot + " painel");
+    exigir(estadoComando(f, "soco") !== "Pronto" && estadoComando(f, "especial") === "Pronto" &&
+      comandosDoLutador(f).some(({ nome }) => nome === "Névoa de 1 segundo"), slot + " lista de comandos");
 
     [f, op] = preparar(slot);
     apertar(sopro);

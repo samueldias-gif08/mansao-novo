@@ -40,7 +40,6 @@ async function testar() {
   const indice = PERSONAGENS.indexOf("roe");
   jogo.modo = "2p";
   jogo.escolha = { p1: indice, p2: indice };
-  jogo.paineisCombate = new PaineisCombate(document.querySelector("#palco"), jogo.entrada);
 
   function preparar(slot, distancia = 76) {
     jogo.entrada.limparPendentes();
@@ -221,11 +220,10 @@ async function testar() {
   exigir(coelho.y < CHAO_Y && coelho.vy < 0, "Salta atrás do alvo no ar");
   for (let i = 0; i < 405; i++) coelho.atualizar(1 / 60);
   exigir(!coelho.vivo && coelho.x >= 22 && coelho.x <= MUNDO_L - 22, "Expiração e limites");
-  jogo.paineisCombate.atualizar(true, f, op);
-  for (const slot of ["p1", "p2"]) {
-    const painel = document.querySelector(".painel-combate--" + slot).textContent;
-    exigir(painel.includes("Soco triplo") && painel.includes("Coelho fantasma") &&
-      painel.includes("Dois raios da guitarra") && painel.includes("Pronto"), slot + " comandos e recargas");
+  for (const lutador of [f, op]) {
+    const nomes = comandosDoLutador(lutador).map(({ nome }) => nome);
+    exigir(nomes.includes("Soco triplo") && nomes.includes("Coelho fantasma") &&
+      nomes.includes("Dois raios da guitarra"), lutador.slot + " comandos");
   }
 
   // Exercita o Canvas com poses espelhadas, partículas e efeitos em paralelo.

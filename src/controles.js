@@ -27,9 +27,9 @@ class Entrada {
     ) {
       e.preventDefault();
     }
+    if (e.repeat) return;
     if (e.code === "Enter" || e.code === "Space") this.confirmar = true;
     if (e.code === "Escape") this.voltar = true;
-    if (e.repeat) return;
 
     this.pressionadas.add(e.code);
     this.bordas.push(e.code);

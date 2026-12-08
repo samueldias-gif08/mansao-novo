@@ -4,7 +4,6 @@ const OPCOES_MENU = [
   ["1 JOGADOR", "Enfrente a inteligência artificial"],
   ["2 JOGADORES", "Partida local entre dois jogadores"],
   ["CONFIGURAÇÕES", "Ajuste volume e outras opções"],
-  ["JOGAR ONLINE", "Convide um jogador por código"],
 ];
 
 const OPCOES_DIFICULDADE = [
@@ -52,6 +51,7 @@ class MenuVisual {
     this.desenharCapaViva(ctx, agora);
     if (S.fase === "attract") {
       this._desenharApresentacao(jogo, ctx);
+      this._desenharPromptStart(ctx, agora);
       return;
     }
 
@@ -65,34 +65,22 @@ class MenuVisual {
     const saida = S.fase === "saindo" ? Math.max(0, 1 - S.t / START_TIMING.saida) : 1;
     ctx.globalAlpha = entrada * saida;
     ctx.translate(-16 * (1 - entrada), 0);
-    this._gradienteLocal(ctx, 0, 381, 445, 87);
     ctx.restore();
 
-    if (S.fase === "saindo") this.desenharCorte(ctx, S.t / START_TIMING.saida);
+    if (S.fase === "titulo") this._desenharPromptStart(ctx, agora);
+
     this._rodape(ctx, CREDITOS);
   }
 
+  _desenharPromptStart(ctx, agora) {
+    const pulso = 0.68 + 0.32 * (0.5 + 0.5 * Math.sin(agora * 0.005));
+    this.desenharTextoOpcao(ctx, "START", LARGURA / 2, 448, true, pulso, 38, 0.72,
+      "center", 300);
+  }
+
   _desenharApresentacao(jogo, ctx) {
-    const S = jogo.start;
-    const pers = PERSONAGENS[S.attractIdx % PERSONAGENS.length];
-    const progresso = S.t / START_TIMING.attractPorSlide;
-    const alpha = Math.max(0, Math.min(1, Math.min(progresso, 1 - progresso) * 7));
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    this._gradienteLocal(ctx, 0, 233, 365, 244);
-    const foto = jogo.recursos.artesSelecao?.[pers]?.retrato || jogo.recursos.retrato(pers) ||
-      jogo.recursos.frame(pers, "idle", 0)?.img;
-    if (foto) jogo._desenharThumb(ctx, foto, 31, 251, 128, 128, 0.24);
-    ctx.strokeStyle = "#b89782";
-    ctx.strokeRect(31, 251, 128, 128);
-    this.desenharTextoOpcao(ctx, jogo.recursos.nome(pers).toUpperCase(), 30, 414, false, alpha, 25);
-    ctx.textAlign = "left";
-    ctx.font = "13px 'Segoe UI', sans-serif";
-    ctx.fillStyle = "#f3ddd2";
-    const ficha = jogo.recursos.ficha(pers);
-    ctx.fillText(`${ficha.cidade} · ${ficha.estilo}`, 31, 436, 315);
-    ctx.restore();
-    this._rodape(ctx, "PRESSIONE QUALQUER TECLA");
+    // A arte de intro já contém o título e o convite para iniciar; sem cartão
+    // de personagem sobreposto para preservar o fundo em tela cheia.
   }
 
   desenharModos(jogo, ctx, agora) {

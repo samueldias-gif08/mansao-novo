@@ -66,8 +66,10 @@ class ModoOnline {
 
   endereco() {
     try {
-      if (window.MANSAO_ONLINE_URL) {
-        const url = new URL(window.MANSAO_ONLINE_URL);
+      const salvo = localStorage.getItem("mansao-online-url");
+      const configurado = salvo || window.MANSAO_ONLINE_URL;
+      if (configurado) {
+        const url = new URL(configurado);
         if (url.protocol === "wss:" || (url.protocol === "ws:" && location.protocol !== "https:"))
           return url.href;
       }
@@ -83,6 +85,35 @@ class ModoOnline {
 
   campos() {
     this.$ = (id) => this.el.querySelector("#" + id);
+    this.$("online-endereco").value = this.url;
+    this.$("online-servidor").onsubmit = (e) => {
+      e.preventDefault();
+      let url;
+      try { url = new URL(this.$("online-endereco").value.trim()); }
+      catch { this.mensagem("Informe um endereço WebSocket válido (ws:// ou wss://)."); return; }
+      if (!(url.protocol === "wss:" || (url.protocol === "ws:" && location.protocol !== "https:"))) {
+        this.mensagem(location.protocol === "https:"
+          ? "Em páginas HTTPS, o servidor precisa usar wss://."
+          : "O endereço precisa começar com ws:// ou wss://.");
+        return;
+      }
+      const endereco = url.href;
+      if (endereco === this.url && this.ws?.readyState === WebSocket.OPEN) {
+        this.mensagem("Conectado a esse servidor.");
+        return;
+      }
+      try { localStorage.setItem("mansao-online-url", endereco); } catch {}
+      this.url = endereco;
+      this.chave = "mansao-online:" + this.url;
+      this.token = this.lerStorage(sessionStorage, this.chave, null);
+      this.codigo = null;
+      this.$("online-codigo").value = "------";
+      this.$("online-conectar").querySelector("button").disabled = true;
+      this.ws?.close();
+      this.ws = null;
+      this.conectarEm = 0;
+      this.conectar();
+    };
     this.$("online-nome").value = this.perfil.nome;
     this.$("online-nome").addEventListener("input", (e) => {
       const nome = e.target.value.trim();
@@ -199,7 +230,8 @@ class ModoOnline {
 
   conectar() {
     if (!this.url) {
-      this.mensagem("Servidor indisponível. Configure o endereço do servidor online.");
+      this.conectarEm = Infinity;
+      this.mensagem("Servidor online não configurado. Informe um endereço wss:// ativo acima.");
       return;
     }
     if (this.ws && this.ws.readyState <= WebSocket.OPEN) return;
@@ -220,6 +252,10 @@ class ModoOnline {
         this.mensagem("Falha ao carregar os recursos da partida.");
       }
     };
+    ws.onerror = () => {
+      if (this.ws === ws && this.ativo)
+        this.mensagem("Não foi possível alcançar esse servidor. Confira o endereço e se o backend está ativo.");
+    };
     ws.onclose = (e) => {
       if (this.ws !== ws || !this.ativo) return;
       this.codigo = null;
@@ -231,7 +267,8 @@ class ModoOnline {
       this.pulsos = 0;
       this.conectarEm = e.code === 4001 ? Infinity : performance.now() + 1800;
       this.mensagem(e.code === 4001 ? "Sessão aberta em outra aba." :
-        this.sala ? "Jogador desconectado. Tentando reconectar…" : "Servidor indisponível. Tentando reconectar…");
+        this.sala ? "Jogador desconectado. Tentando reconectar…" :
+          "Servidor indisponível. Confira o endereço e se o backend está ativo; tentando reconectar…");
     };
   }
 
@@ -337,6 +374,10 @@ class ModoOnline {
         this.jogo.escolha[slot] = PERSONAGENS.indexOf(personagem);
         if (sala.confirmados[i] && !this.jogo.confirmado[slot]) this.jogo.select.flash[slot] = 0.45;
         this.jogo.confirmado[slot] = sala.confirmados[i];
+        if (sala.confirmados[i]) {
+          this.jogo.escolhaSuporte[slot] = sala.suportes?.[i] ?? null;
+          delete this.jogo.select.suporte[slot];
+        }
       }
     } else {
       if (!sala.partida) return;
@@ -364,22 +405,28 @@ class ModoOnline {
     this.dessincronizado = false;
     this.ultimoConferido = -1;
     this.pulsos = 0;
+    this.pausaApresentada = false;
     this.acumulado = 0;
     this.solicitou = 0;
     this.jogo.entrada.pressionadas.clear();
     this.jogo.escolha = Object.fromEntries(["p1", "p2"].map((id, i) =>
       [id, PERSONAGENS.indexOf(sala.escolhas[i])]));
+    this.jogo.escolhaSuporte = { p1: sala.suportes?.[0] ?? null, p2: sala.suportes?.[1] ?? null };
     this.jogo._confirmarMapa(this.jogo.catalogo.mapas.find((m) => m.arquivo === sala.mapa) || null);
   }
 
   escolher(confirmar = false, indice = this.jogo.select.cursor[this.slot]) {
     if (this.sala?.fase !== "selecao" || this.sala.confirmados[this.sala.slot]) return;
+    if (confirmar && indice === this.jogo.select.cursor[this.slot] && this.jogo._abrirComissao(this.slot)) return;
     let personagem = SELECT_CELULAS[indice]?.pers;
+    if (confirmar && COMISSAO.includes(personagem) && this.jogo._abrirSuporte(this.slot)) return;
     if (!personagem) {
       if (!confirmar) return;
       personagem = PERSONAGENS[Math.floor(Math.random() * PERSONAGENS.length)];
     }
-    if (this.enviar({ tipo: "escolher", personagem, confirmar })) {
+    const suporte = confirmar && COMISSAO.includes(personagem)
+      ? NOMES_SUPORTE[this.jogo.select.suporte[this.slot]] ?? null : null;
+    if (this.enviar({ tipo: "escolher", personagem, confirmar, suporte })) {
       this.jogo._alterarCursorSelect(this.slot, indice);
       this.jogo.somUI.tocar(confirmar ? "selecionar" : "personagem");
     }
@@ -387,9 +434,14 @@ class ModoOnline {
 
   selecionar() {
     const j = this.jogo;
-    if (j.entrada.voltar) return this.sairSala();
+    if (j.entrada.voltar) {
+      if (j.select.suporte[this.slot] == null) return this.sairSala();
+      delete j.select.suporte[this.slot];
+      return;
+    }
     if (this.sala?.confirmados[this.sala.slot]) return;
-    if (j._moverCursorSelect(this.slot, "KeyA", "KeyD", "KeyW", "KeyS", j.gamepad.ler()))
+    if (j._moverCursorSelect(this.slot, "KeyA", "KeyD", "KeyW", "KeyS", j.gamepad.ler())
+        && j.select.suporte[this.slot] == null)
       this.escolher();
     if (j.entrada.confirmar || j.entrada.borda("KeyF")) this.escolher(true);
   }
@@ -399,13 +451,19 @@ class ModoOnline {
     return this.enviar({ tipo: "entrada", partida: this.partida, seq: this.seq++, segurar, pulsos });
   }
 
+  retomarPartida() {
+    this.enviar({ tipo: "retomar", partida: this.partida });
+  }
+
   controlar(agora) {
     const entrada = this.jogo.entrada;
     let segurar = 0;
     COMANDOS_ONLINE.forEach((acao, indice) => {
       const code = TECLAS.p1[acao];
       if (((1 << indice) & 0x20f) && entrada.estaPressionada(code)) segurar |= 1 << indice;
-      if (entrada.borda(code)) this.pulsos |= 1 << indice;
+      if (acao === "especial" && this.jogo[this.slot]?.perfil.comissao) {
+        if (entrada.borda(TECLAS[this.slot].especial)) this.pulsos |= 1 << indice;
+      } else if (entrada.borda(code)) this.pulsos |= 1 << indice;
     });
     if (agora - (this.ultimaEntrada || 0) >= 15 &&
         (this.pulsos || segurar !== this.ultimoSegurar ||
@@ -419,7 +477,7 @@ class ModoOnline {
 
   atualizar(dt, agora) {
     if (!this.ativo) return false;
-    if ((!this.ws || this.ws.readyState === WebSocket.CLOSED) && agora >= this.conectarEm) {
+    if (this.url && (!this.ws || this.ws.readyState === WebSocket.CLOSED) && agora >= this.conectarEm) {
       this.conectarEm = agora + 6000;
       this.conectar();
     }
@@ -431,11 +489,30 @@ class ModoOnline {
       return true;
     }
     if (this.sala.fase === "selecao") return false; // Mantém a animação da seleção atual.
-    if (j.entrada.voltar && this.sala.fase !== "resultado") {
-      this.sairSala();
+    const pausaCompartilhada = this.sala.fase === "luta" && this.sala.pausadoPor != null;
+    if (!pausaCompartilhada && this.pausaApresentada) {
+      this.pausaApresentada = false;
+      j.pausado = false;
+      j.pauseModo = "menu";
+      if (j.tela === TELAS.CONFIG) j.tela = TELAS.LUTA;
+      j.comandoList?.fechar();
+      j.entrada.pressionadas.clear();
+      j.entrada.limparPendentes();
+      this.pulsos = 0;
+      this.ultimoSegurar = null;
+    }
+    if (pausaCompartilhada && this.pausaApresentada) {
+      if (j.tela === TELAS.CONFIG) j._atualizar(dt);
+      else j._atualizarPause();
+      j.entrada.limparPendentes();
       return true;
     }
-    if (this.sala.fase === "luta" && !this.remotoPausado) this.controlar(agora);
+    if (j.entrada.voltar && this.sala.fase !== "resultado") {
+      if (j.tela === TELAS.LUTA && this.sim && j.faseRound !== "fim") {
+        if (!pausaCompartilhada) this.enviar({ tipo: "pausar", partida: this.partida });
+      } else this.sairSala();
+    }
+    if (this.sala.fase === "luta" && !this.remotoPausado && !pausaCompartilhada && !j.entrada.voltar) this.controlar(agora);
     if (!this.partida || this.sala.fase === "carregando" || this.sala.fase === "iniciando") return true;
     if (j.tela === TELAS.VS && !this.frames[0]) {
       const restante = this.sala.inicio - Date.now() - this.relogio;
@@ -460,7 +537,7 @@ class ModoOnline {
     }
     if (this.sim) {
       const distancia = this.total - this.sim.quadro;
-      const reserva = this.sala.fase === "resultado" ? 0 : 3;
+      const reserva = this.sala.fase === "resultado" || pausaCompartilhada ? 0 : 3;
       this.acumulado = Math.min(this.acumulado + dt, 0.12);
       let passos = distancia > 40 ? 100 : distancia > 10 ? 5 : Math.floor(this.acumulado / PASSO_ONLINE);
       const som = j.audio.ligado;
@@ -472,6 +549,16 @@ class ModoOnline {
         }
       } finally { j.audio.ligado = som; }
       this.conferirEstado();
+      if (pausaCompartilhada && this.sim.quadro >= (this.sala.quadroAtual || 0)) {
+        this.pausaApresentada = true;
+        j.pausado = true;
+        j.pauseModo = "menu";
+        j.pauseIndex = 0;
+        j.entrada.pressionadas.clear();
+        j.entrada.limparPendentes();
+        this.pulsos = 0;
+        this.ultimoSegurar = null;
+      }
     }
     return true;
   }

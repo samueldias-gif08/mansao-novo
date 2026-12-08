@@ -1,4 +1,5 @@
 {
+  "comandos": {"acoes": {"especial": {"nome": "Coelho fantasma", "categoria": "Ataques especiais"}, "provoca": {"nome": "Dois raios da guitarra", "categoria": "Ataques especiais"}}},
   "nome": "ROE",
   "retrato": "roe-retrato.png",
   "ficha": {

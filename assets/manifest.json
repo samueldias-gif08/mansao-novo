@@ -22,7 +22,10 @@
     "pedra": { "principal": "pedra.png", "retrato": "pedra-retrato.png" },
     "swan": { "principal": "swan.png", "retrato": "swan-retrato.png" },
     "richard": { "principal": "richard.png", "retrato": "richard-retrato.png" },
-    "morgana": { "principal": "morgana.webp", "retrato": "morgana-retrato.webp" }
+    "morgana": { "principal": "morgana.webp", "retrato": "morgana-retrato.webp" },
+    "duda": { "principal": "duda-selecao.png", "retrato": "duda-selecao-retrato.png" },
+    "samuel": { "principal": "samuel-selecao.png", "retrato": "samuel-selecao-retrato.png" },
+    "ize": { "principal": "ize-selecao.png", "retrato": "ize-selecao-retrato.png" }
   },
   "players": {
     "p1": "data/players/p1.json",
@@ -43,6 +46,9 @@
     "swan": "data/players/swan.json",
     "pedra": "data/players/pedra.json",
     "papel": "data/players/papel.json",
-    "tesoura": "data/players/tesoura.json"
+    "tesoura": "data/players/tesoura.json",
+    "duda": "data/players/duda.json",
+    "samuel": "data/players/samuel.json",
+    "ize": "data/players/ize.json"
   }
 }

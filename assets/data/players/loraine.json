@@ -1,4 +1,5 @@
 {
+  "comandos": {"acoes": {"soco": {"nome": "Voo Circular", "categoria": "Ataques especiais"}, "chute": {"nome": "Chute Imperial", "categoria": "Ataques básicos"}, "projetil": {"nome": "Orbe Sombria", "categoria": "Ataques especiais"}, "agarra": {"nome": "Domínio Aéreo", "categoria": "Agarrões"}, "especial": {"nome": "Queda Celestial", "categoria": "Ataques especiais"}, "defende": {"nome": "Guarda Nobre", "categoria": "Defesa"}, "provoca": {"nome": "Luz Absoluta", "categoria": "Ataques especiais"}}},
   "nome": "LORAINE",
   "retrato": "loraine-retrato.png",
   "ficha": {

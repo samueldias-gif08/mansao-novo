@@ -51,12 +51,13 @@ class Motor:
         self.ctx.eval("recursos.dados = " + json.dumps(dados) + ";")
         self.ctx.eval("""
             const partidas = new Map();
-            function consultaMotor({ tipo, id, personagens, semente, frames }) {
+            function consultaMotor({ tipo, id, personagens, suportes, semente, frames }) {
               if (tipo === "criar") {
                 const jogo = new Jogo(canvas, recursos, null, audioMudo, audioMudo);
                 jogo.audio = audioMudo;
                 jogo.modo = "online";
                 jogo.escolha = { p1: PERSONAGENS.indexOf(personagens[0]), p2: PERSONAGENS.indexOf(personagens[1]) };
+                jogo.escolhaSuporte = { p1: suportes?.[0], p2: suportes?.[1] };
                 if (jogo.escolha.p1 < 0 || jogo.escolha.p2 < 0) throw Error("Personagem inexistente");
                 jogo._criarLutadores();
                 jogo._comecarLutaAposVS();

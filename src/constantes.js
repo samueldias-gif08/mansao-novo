@@ -32,7 +32,9 @@ const TECLAS = {
 };
 
 // Lista de personagens (chaves de sprite no manifest) para a seleção.
-const PERSONAGENS = ["p1", "p2", "p3", "serena", "android67", "belyx", "alessander", "carter", "greeg", "morgana", "roe", "loraine", "young-fu", "moox", "richard", "swan", "pedra", "papel", "tesoura"];
+const COMISSAO = ["duda", "samuel", "ize"];
+const NOMES_SUPORTE = ["brenda", "luciano"];
+const PERSONAGENS = ["p1", "p2", "p3", "serena", "android67", "belyx", "alessander", "carter", "greeg", "morgana", "roe", "loraine", "young-fu", "moox", "richard", "swan", "pedra", "papel", "tesoura", ...COMISSAO];
 
 /* ===========================================================================
    FICHA DE APRESENTAÇÃO DOS LUTADORES — (1) MÓDULO DE DADOS da seleção.
@@ -64,9 +66,32 @@ const SELECT_CELULAS = [
   ...PERSONAGENS.map((pers) => ({ tipo: "pers", pers })),
   { tipo: "random" },
 ];
-const SELECT_COLS = Math.min(20, SELECT_CELULAS.length);
+const SELECT_COLS = PERSONAGENS.indexOf(COMISSAO[0]);
 const SELECT_LINHAS = Math.ceil(SELECT_CELULAS.length / SELECT_COLS);
 const TEMPO_SELECT = 30; // segundos até o auto-confirm ("insira ficha")
+
+function retanguloComissao(indice, slot, abertura, agora = performance.now()) {
+  const progresso = abertura == null ? 1 : Math.max(0, Math.min(1, (agora - abertura) / 230));
+  return {
+    x: (slot === "p1" ? 99 : LARGURA / 2 + 99) + indice * 96,
+    y: 170 + 196 * (1 - progresso) ** 3,
+    w: 90,
+    h: 98,
+  };
+}
+
+function retanguloGrupoComissao() {
+  const inicio = PERSONAGENS.indexOf(COMISSAO[0]);
+  const primeiro = retanguloCelulaSelect(inicio);
+  const ultimo = retanguloCelulaSelect(inicio + COMISSAO.length - 1);
+  return { ...primeiro, w: ultimo.x + ultimo.w - primeiro.x };
+}
+
+function retanguloMiniaturaComissao(indice) {
+  const grupo = retanguloGrupoComissao();
+  const w = grupo.w / COMISSAO.length;
+  return { x: grupo.x + indice * w, y: grupo.y, w, h: grupo.h };
+}
 
 function retanguloCelulaSelect(indice) {
   const linha = Math.floor(indice / SELECT_COLS);

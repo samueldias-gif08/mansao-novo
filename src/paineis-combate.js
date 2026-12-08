@@ -1,231 +1,252 @@
-"use strict";
+﻿"use strict";
 
-const ACOES_PAINEL_COMBATE = [
-  ["Andar / Correr", "↔", "esquerda", "direita"],
-  ["Pular", "↥", "pula"],
-  ["Agachar", "↧", "agacha"],
-  ["Soco", "✊︎", "soco"],
-  ["Chute", "➚", "chute"],
-  ["Projétil", "➤", "projetil"],
-  ["Agarrão", "✋︎", "agarra"],
-  ["Especial", "ϟ", "especial"],
-  ["Defender", "⛨", "defende"],
-  ["Provocar", "♪", "provoca"],
+const COMANDOS_BASE = [
+  ["esquerda", "Andar / Correr", "Movimentação", ["esquerda", "direita"]],
+  ["pula", "Pular", "Movimentação"],
+  ["agacha", "Agachar", "Movimentação"],
+  ["soco", "Soco", "Ataques básicos"],
+  ["chute", "Chute", "Ataques básicos"],
+  ["projetil", "Projétil", "Ataques especiais"],
+  ["especial", "Especial", "Ataques especiais"],
+  ["agarra", "Agarrão", "Agarrões"],
+  ["defende", "Defender", "Defesa"],
+  ["provoca", "Provocar", "Provocação"],
 ];
-
-const ROTULOS_SETAS = {
-  ArrowLeft: "←",
-  ArrowRight: "→",
-  ArrowUp: "↑",
-  ArrowDown: "↓",
+const ORDEM_CATEGORIAS_COMANDO = [...new Set(COMANDOS_BASE.map(([, , categoria]) => categoria))];
+const ICONES_COMANDO = {
+  "Movimentação": "↔", "Ataques básicos": "◆", "Ataques especiais": "ϟ",
+  "Agarrões": "✦", "Defesa": "⛨", "Provocação": "♪",
+};
+const ROTULOS_SETAS = { ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓" };
+const NOMES_GOLPES_COMANDO = {
+  kick_high: "Chute alto", kick_front: "Chute frontal", kick_side: "Chute lateral",
+  kick_armada: "Armada", kick_martelo: "Martelo", kick_queixada: "Queixada",
+  punch_step: "Soco de avanço", punch_hook: "Gancho", punch_jab: "Jab",
 };
 
-class PaineisCombate {
-  constructor(palco, entrada) {
-    this.palco = palco;
-    this.entrada = entrada;
-    this.visivel = false;
-    this.teclas = [];
-    this.rotulos = {};
-    this.recargas = {};
-    this.paineis = ["p1", "p2"].map((slot) => {
-      this.rotulos[slot] = {};
-      this.recargas[slot] = {};
-      const painel = palco.querySelector(`.painel-combate--${slot}`);
-      const lista = painel.querySelector("dl");
-      for (const [nome, simbolo, ...acoes] of ACOES_PAINEL_COMBATE) {
-        const linha = document.createElement("div");
-        const rotulo = document.createElement("dt");
-        const icone = document.createElement("span");
-        icone.className = "icone-combate";
-        icone.setAttribute("aria-hidden", "true");
-        icone.textContent = simbolo;
-        const texto = document.createTextNode(nome);
-        rotulo.append(icone, texto);
-        this.rotulos[slot][acoes[0]] = texto;
+function rotuloTeclaComando(codigo) {
+  return ROTULOS_SETAS[codigo] ?? codigo.replace(/^(Key|Digit)/, "");
+}
 
-        const atalhos = document.createElement("dd");
-        for (const acao of acoes) {
-          const codigo = TECLAS[slot][acao];
-          const tecla = document.createElement("kbd");
-          tecla.textContent = ROTULOS_SETAS[codigo] || codigo.slice(3);
-          atalhos.append(tecla);
-          this.teclas.push({ codigo, tecla });
-        }
-        if (["soco", "especial", "provoca"].includes(acoes[0])) {
-          const recarga = document.createElement("small");
-          recarga.className = "recarga-combate";
-          recarga.hidden = true;
-          rotulo.append(recarga);
-          this.recargas[slot][acoes[0]] = recarga;
-        }
-        linha.append(rotulo, atalhos);
-        lista.append(linha);
-      }
-      return painel;
-    });
-  }
-
-  definirLutador(slot, perfil) {
-    const rotulos = this.rotulos[slot];
-    const roe = perfil.roe;
-    const nevoa = perfil.youngFu || perfil.moox;
-    this.recargas[slot].soco.hidden = !nevoa;
-    this.recargas[slot].especial.hidden = !(roe || perfil.especial?.controleRecarga);
-    this.recargas[slot].provoca.hidden = !(roe || perfil.invocacaoRaios);
-    const laser = perfil.projetil?.super?.forma === "laser";
-    rotulos.soco.data = perfil.socoTriplo ? "Soco triplo" : "Soco";
-    rotulos.especial.data = perfil.defesaCasco?.rotulo || perfil.teleporte?.rotulo || perfil.especial?.rotulo || (laser ? "Raio laser" : "Especial");
-    rotulos.provoca.data = perfil.invocacaoRaios?.rotulo || perfil.vooPermanente?.rotuloGolpe || perfil.defesaSombria?.rotulo || perfil.ondaSonica?.rotulo || (perfil.voo ? "Voar (2 s)" : "Provocar");
-    rotulos.esquerda.data = perfil.vooPermanente ? "Voar lateralmente" : "Andar / Correr";
-    rotulos.pula.data = perfil.vooPermanente ? "Subir" : "Pular";
-    rotulos.agacha.data = perfil.vooPermanente ? "Descer" : "Agachar";
-    rotulos.chute.data = "Chute";
-    rotulos.projetil.data = "Projétil";
-    rotulos.agarra.data = "Agarrão";
-    rotulos.defende.data = "Defender";
-    if (nevoa) {
-      rotulos.soco.data = "Névoa de 1 segundo";
-      rotulos.especial.data = "Vento de atração";
-      rotulos.provoca.data = "Névoa na tela toda";
-      this.recargas[slot].especial.hidden = false;
-      this.recargas[slot].provoca.hidden = false;
-    }
-    if (perfil.loraine) {
-      rotulos.soco.data = "Voo Circular";
-      rotulos.chute.data = "Chute Imperial";
-      rotulos.projetil.data = "Orbe Sombria";
-      rotulos.agarra.data = "Domínio Aéreo";
-      rotulos.especial.data = "Queda Celestial";
-      rotulos.defende.data = "Guarda Nobre";
-      rotulos.provoca.data = "Luz Absoluta";
-      this.recargas[slot].provoca.hidden = false;
-    }
-    if (perfil.tesoura) {
-      rotulos.soco.data = "Corte duplo";
-      rotulos.especial.data = "Transformação em tesoura";
-      rotulos.provoca.data = "Giro cortante";
-      this.recargas[slot].especial.hidden = false;
-      this.recargas[slot].provoca.hidden = false;
-    }
-    if (perfil.papel) {
-      rotulos.soco.data = "Prisão de papel (2 s)";
-      rotulos.especial.data = "Quatro papéis amassados";
-      rotulos.provoca.data = "Escudo largo de papel";
-      for (const recarga of Object.values(this.recargas[slot])) recarga.hidden = false;
-    }
-    if (perfil.pedra) {
-      rotulos.soco.data = "Muro de pedra";
-      rotulos.especial.data = "Meteoro de pedra do céu";
-      rotulos.provoca.data = "Pedra que lança para o alto";
-      for (const recarga of Object.values(this.recargas[slot])) recarga.hidden = false;
-    }
-    if (perfil.swan) {
-      rotulos.soco.data = "Escudo retorn?vel (3 s)";
-      rotulos.especial.data = "Raio de anula??o (4 s)";
-      rotulos.provoca.data = "Combo de chute e defesa";
-      for (const recarga of Object.values(this.recargas[slot])) recarga.hidden = false;
-    }
-    if (perfil.richard) {
-      rotulos.soco.data = "Recuperar 10% da vida";
-      rotulos.especial.data = "Absorver 10% da vida adversária";
-      rotulos.provoca.data = "Curar 25% da vida";
-      for (const recarga of Object.values(this.recargas[slot])) recarga.hidden = false;
-    }
-    if (roe) {
-      rotulos.especial.data = "Coelho fantasma";
-      rotulos.provoca.data = "Dois raios da guitarra";
+function estadoComando(f, acao) {
+  const segundos = (tempo) => tempo > 0 ? `${Math.ceil(tempo)} s` : "Pronto";
+  const tempos = f.combateNevoa?.recargas || f.richard?.recargas || f.pedra?.recargas
+    || f.papel?.recargas || f.swan?.recargas || f.tesoura?.recargas;
+  if (f.tesoura && (acao === "especial" || acao === "provoca")) {
+    const ativo = acao === "especial" ? f.tesoura.emTransformacao : f.tesoura.emGiro;
+    if (ativo) {
+      const poder = acao === "especial" ? TESOURA.transforma : TESOURA.giro;
+      return `${Math.max(0, poder.fim - f.estadoTempo).toFixed(1)} s ativo`;
     }
   }
+  if (f.papel && acao === "soco" && f.oponente?.prisaoPapel?.dono === f)
+    return `${f.oponente.prisaoPapel.restante.toFixed(1)} s preso · ${segundos(tempos.soco)}`;
+  if (f.papel?.escudo && acao === "provoca")
+    return `${Math.ceil(f.papel.escudo.vida)} PV · ${segundos(PAPEL_ESCUDO.duracao - f.papel.escudo.tempo)}`;
+  if (tempos && Number.isFinite(tempos[acao])) {
+    const custo = (f.pedra && PODERES_PEDRA[acao]?.custo) || (f.papel && PODERES_PAPEL[acao]?.custo)
+      || (f.richard && PODERES_RICHARD[acao]?.custo)
+      || (f.swan && acao === "provoca" && SWAN.custoCombo)
+      || (f.tesoura && acao === "provoca" && TESOURA.giro.custo);
+    if (tempos[acao] <= 0 && custo > f.especial) return `${custo}% de energia`;
+    return segundos(tempos[acao]);
+  }
+  if (acao === "especial") {
+    if (f.roe) return segundos(f.roe.recargaCoelho);
+    if (f.perfil.especial?.controleRecarga) return segundos(f.recargaPatrulha);
+  }
+  if (acao === "provoca") {
+    if (f.loraine) return segundos(f.loraine.recargaLuz);
+    if (f.roe || f.perfil.invocacaoRaios) return segundos(f.recargaRaios);
+  }
+  return "";
+}
 
-  atualizarRecarga(elemento, tempo) {
-    const texto = tempo > 0 ? `${Math.ceil(tempo)} s` : "Pronto";
-    if (elemento.textContent !== texto) elemento.textContent = texto;
+function comandosDoLutador(f, teclas = TECLAS[f.slot]) {
+  const { perfil, personagem, recursos } = f;
+  const dados = recursos.manifest.players[personagem]?.comandos || {};
+  const tem = (...anims) => anims.some((anim) => recursos.temSprite(personagem, anim));
+  const voo = perfil.vooPermanente;
+  const padroes = {
+    esquerda: voo ? { nome: "Voar lateralmente" } : {},
+    pula: voo ? { nome: "Subir" } : {},
+    agacha: voo ? { nome: "Descer" } : {},
+    soco: perfil.comissao ? { nome: "Chute" } : perfil.socoTriplo ? { nome: "Soco triplo" } : { disponivel: tem("punch") },
+    chute: perfil.comissao ? { nome: "Rasteira" } : { disponivel: tem("kick", "kick_mid", "kick_jump", "lunge", ...(perfil.chutes || [])) },
+    projetil: { nome: perfil.projetil?.fireball?.rotulo, disponivel: tem("fireball") },
+    especial: {
+      nome: perfil.defesaCasco?.rotulo || perfil.teleporte?.rotulo || perfil.especial?.rotulo
+        || (perfil.projetil?.super?.forma === "laser" ? "Raio laser" : undefined),
+      disponivel: !perfil.comissao && (Boolean(perfil.defesaCasco || perfil.teleporte || perfil.especial) || tem("special")),
+    },
+    provoca: {
+      nome: perfil.invocacaoRaios?.rotulo || voo?.rotuloGolpe || perfil.defesaSombria?.rotulo
+        || perfil.ondaSonica?.rotulo || (perfil.voo ? "Voar (2 s)" : undefined),
+      disponivel: Boolean(perfil.comissao || perfil.invocacaoRaios || voo || perfil.defesaSombria
+        || perfil.ondaSonica || perfil.voo) || tem("taunt"),
+      categoria: perfil.invocacaoRaios || voo || perfil.defesaSombria || perfil.ondaSonica || perfil.voo
+        ? "Ataques especiais" : undefined,
+    },
+  };
+  const acoes = new Map();
+  for (const [acao, nome, categoria, chaves = [acao]] of COMANDOS_BASE) {
+    const ajuste = padroes[acao];
+    acoes.set(acao, { acao, nome: ajuste?.nome || nome, categoria: ajuste?.categoria || categoria,
+      disponivel: ajuste?.disponivel ?? true, chaves });
+  }
+  for (const [acao, ficha] of Object.entries(dados.acoes || {})) {
+    acoes.set(acao, { acao, chaves: [acao], ...acoes.get(acao), disponivel: true, ...ficha });
   }
 
-  atualizar(visivel, p1, p2) {
-    if (this.visivel !== visivel) {
-      this.visivel = visivel;
-      this.palco.classList.toggle("com-instrucoes", visivel);
-      for (const painel of this.paineis) painel.hidden = !visivel;
+  const variantes = [...(dados.variantes || [])];
+  const nomeGolpe = (id, tipo) => NOMES_GOLPES_COMANDO[id]
+    || `${tipo} ${id.replace(/^(kick|punch)_/, "").replaceAll("_", " ")}`;
+  if (perfil.chutes?.length && !perfil.comissao) {
+    const chutes = [
+      [perfil.chutes[0], "Em pé"],
+      [perfil.chuteAvanco, "Avançando"],
+      [perfil.chuteCombo, "Durante combo"],
+      ...(!perfil.chuteCombo ? perfil.chutes.slice(1).map((id) => [id, "Durante combo"]) : []),
+    ];
+    for (const [id, contexto] of chutes) {
+      if (id && id !== "kick" && tem(id))
+        variantes.push({ nome: nomeGolpe(id, "Chute"), chaves: ["chute"], categoria: "Ataques básicos", contexto });
     }
-    if (!visivel) return;
-    for (const lutador of [p1, p2]) {
-      if (!lutador) continue;
-      const recargas = this.recargas[lutador.slot];
-      const { especial, provoca } = recargas;
-      if (lutador.tesoura) {
-        const { tesoura } = lutador;
-        for (const acao of ["especial", "provoca"]) {
-          const poder = acao === "especial" ? TESOURA.transforma : TESOURA.giro;
-          const ativo = acao === "especial" ? tesoura.emTransformacao : tesoura.emGiro;
-          const tempo = tesoura.recargas[acao];
-          const texto = ativo ? Math.max(0, poder.fim - lutador.estadoTempo).toFixed(1) + " s ativo"
-            : tempo > 0 ? Math.ceil(tempo) + " s"
-              : poder.custo && lutador.especial < poder.custo ? poder.custo + "% de energia" : "Pronto";
-          if (recargas[acao].textContent !== texto) recargas[acao].textContent = texto;
-        }
-        continue;
-      }
-      if (lutador.papel) {
-        const { recargas: tempos, escudo } = lutador.papel;
-        const prisao = lutador.oponente?.prisaoPapel;
-        const presa = prisao?.dono === lutador;
-        const formato = (tempo) => tempo > 0 ? Math.ceil(tempo) + " s" : "Pronto";
-        const relogios = {
-          soco: presa ? prisao.restante.toFixed(1) + " s preso · " + formato(tempos.soco) : formato(tempos.soco),
-          especial: formato(tempos.especial),
-          provoca: escudo ? (PAPEL_ESCUDO.duracao - escudo.tempo).toFixed(1) + " s · " + Math.ceil(escudo.vida) + " PV"
-            : tempos.provoca <= 0 && lutador.especial < PODERES_PAPEL.provoca.custo
-              ? PODERES_PAPEL.provoca.custo + "% de energia" : formato(tempos.provoca),
-        };
-        for (const [acao, texto] of Object.entries(relogios)) {
-          if (recargas[acao].textContent !== texto) recargas[acao].textContent = texto;
-        }
-        continue;
-      }
-      if (lutador.pedra) {
-        for (const [acao, tempo] of Object.entries(lutador.pedra.recargas)) {
-          const custo = PODERES_PEDRA[acao].custo;
-          if (tempo <= 0 && lutador.especial < custo) {
-            const texto = custo + "% de energia";
-            if (recargas[acao].textContent !== texto) recargas[acao].textContent = texto;
-          } else this.atualizarRecarga(recargas[acao], tempo);
-        }
-        continue;
-      }
-      if (lutador.swan) {
-        const { recargas: tempos, anulacao } = lutador.swan;
-        const recargaRaio = tempos.especial > 0 ? Math.ceil(tempos.especial) + " s" : "Pronto";
-        const rotuloRaio = anulacao > 0 ? anulacao.toFixed(1) + " s de efeito ? " + recargaRaio : recargaRaio;
-        if (recargas.especial.textContent !== rotuloRaio) recargas.especial.textContent = rotuloRaio;
-        if (tempos.provoca <= 0 && lutador.especial < SWAN.custoCombo) {
-          const custo = SWAN.custoCombo + "% de energia";
-          if (recargas.provoca.textContent !== custo) recargas.provoca.textContent = custo;
-        } else this.atualizarRecarga(recargas.provoca, tempos.provoca);
-        this.atualizarRecarga(recargas.soco, tempos.soco);
-        continue;
-      }
-      const poderes = lutador.richard || lutador.combateNevoa;
-      if (poderes) {
-        for (const [acao, tempo] of Object.entries(poderes.recargas)) {
-          this.atualizarRecarga(recargas[acao], tempo);
-        }
-        if (lutador.richard && poderes.recargas.provoca <= 0) {
-          const custo = PODERES_RICHARD.provoca.custo;
-          if (lutador.especial < custo) recargas.provoca.textContent = custo + "% de energia";
-        }
-        continue;
-      }
-      if (lutador.roe) this.atualizarRecarga(especial, lutador.roe.recargaCoelho);
-      else if (lutador.perfil.especial?.controleRecarga === "patrulha") this.atualizarRecarga(especial, lutador.recargaPatrulha);
-      if (lutador.loraine) this.atualizarRecarga(provoca, lutador.loraine.recargaLuz);
-      else if (lutador.roe) this.atualizarRecarga(provoca, lutador.recargaRaios);
-      else if (lutador.perfil.invocacaoRaios) this.atualizarRecarga(provoca, lutador.recargaRaios);
+  }
+  if (perfil.socos?.length && !perfil.comissao && !perfil.socoTriplo && !dados.acoes?.soco) {
+    for (const id of new Set(perfil.socos.slice(1))) {
+      if (id !== "punch" && tem(id))
+        variantes.push({ nome: nomeGolpe(id, "Soco"), chaves: ["soco"],
+          categoria: "Ataques básicos", contexto: "Durante combo" });
     }
+  }
+  if (perfil.chuteAereoGiro && tem(perfil.chuteAereoGiro))
+    variantes.push({ nome: nomeGolpe(perfil.chuteAereoGiro, "Chute"),
+      categoria: "Ataques básicos", chaves: ["chute"], contexto: "No ar, avançando ou durante combo" });
+  variantes.push({ nome: "Defesa baixa", categoria: "Defesa", chaves: ["agacha", "defende"] });
+  if (!perfil.comissao && !voo && !perfil.socoTriplo && !dados.acoes?.soco && tem("soco_baixo"))
+    variantes.push({ nome: "Soco baixo", categoria: "Ataques básicos", chaves: ["agacha", "soco"] });
+  if (!perfil.comissao && !voo && tem("kick_mid"))
+    variantes.push({ nome: "Rasteira", categoria: "Ataques básicos", chaves: ["agacha", "chute"] });
+  if (tem("kick_jump") && !voo)
+    variantes.push({ nome: "Chute aéreo", categoria: "Ataques básicos", chaves: ["pula", perfil.comissao ? "soco" : "chute"] });
+  if (personagem === CONFIG.dashFrente.exclusivoPersonagem)
+    variantes.push({ nome: "Investida frontal", categoria: "Movimentação", chaves: ["especial"], direcao: "Frente" });
+  if (personagem === CONFIG.backdash.exclusivoPersonagem)
+    variantes.push({ nome: "Recuo rápido", categoria: "Defesa", chaves: ["especial"], direcao: "Trás" });
+  if (perfil.roe?.esquiva || perfil.moox)
+    variantes.push({ nome: "Esquiva para trás", categoria: "Defesa",
+      chaves: ["esquerda", "direita"], direcao: "Trás ×2" });
 
-    for (const { codigo, tecla } of this.teclas) {
-      tecla.classList.toggle("pressionada", this.entrada.estaPressionada(codigo));
+  const linhas = [];
+  for (const item of [...acoes.values(), ...variantes]) {
+    if (item.disponivel === false || (item.slots && !item.slots.includes(f.slot))) continue;
+    if (!item.chaves?.length || item.chaves.some((acao) => !teclas[acao])) continue;
+    const teclasExibidas = item.chaves.map((acao) => rotuloTeclaComando(teclas[acao]));
+    if (item.direcao) teclasExibidas.unshift(item.direcao);
+    linhas.push({ nome: item.nome, categoria: item.categoria, teclas: teclasExibidas, contexto: item.contexto,
+      estado: item.acao ? estadoComando(f, item.acao) : "" });
+  }
+  return linhas;
+}
+
+class ComandoList {
+  constructor(painel, voltar) {
+    this.painel = painel;
+    this.colunas = painel.querySelector(".comando-colunas");
+    this.botao = painel.querySelector("[data-comando-voltar]");
+    this.botao.addEventListener("click", voltar);
+  }
+
+  abrir(jogo) {
+    this.colunas.replaceChildren(...[jogo.p1, jogo.p2].map((f) => this._jogador(f, jogo)));
+    this.painel.hidden = false;
+    this.botao.focus({ preventScroll: true });
+  }
+
+  fechar() {
+    this.painel.hidden = true;
+    this.botao.blur();
+  }
+
+  rolar(delta) {
+    for (const coluna of this.colunas.children) coluna.scrollTop += delta;
+  }
+
+  _elemento(tag, texto, classe) {
+    const el = document.createElement(tag);
+    if (texto) el.textContent = texto;
+    if (classe) el.className = classe;
+    return el;
+  }
+
+  _retrato(img) {
+    if (!img) return null;
+    const retrato = this._elemento("img");
+    retrato.src = img.src;
+    retrato.alt = "";
+    return retrato;
+  }
+
+  _teclas(el, teclas) {
+    for (const tecla of teclas) el.append(this._elemento("kbd", tecla));
+  }
+
+  _jogador(f, jogo) {
+    const { recursos, slot, personagem } = f;
+    const coluna = this._elemento("article", "", `comando-jogador comando-jogador--${slot}`);
+    const perfil = this._elemento("header", "", "comando-perfil");
+    const arte = recursos.artesSelecao[personagem];
+    const retrato = this._retrato(arte?.retrato || recursos.retrato(personagem) || arte?.principal);
+    if (retrato) perfil.append(retrato);
+    const identidade = this._elemento("div");
+    const estilo = recursos.manifest.players[personagem]?.ficha?.estilo;
+    identidade.append(this._elemento("h2", slot === "p1" ? "JOGADOR 1" : "JOGADOR 2"),
+      this._elemento("h3", recursos.nome(personagem)));
+    if (estilo) identidade.append(this._elemento("p", `Estilo de luta: ${estilo}`, "comando-estilo"));
+    perfil.append(identidade);
+    coluna.append(perfil);
+
+    const mapaTeclas = jogo.modo === "online" ? { ...TECLAS.p1,
+      especial: f.perfil.comissao ? TECLAS[slot].especial : TECLAS.p1.especial } : TECLAS[slot];
+    const grupos = new Map(ORDEM_CATEGORIAS_COMANDO.map((nome) => [nome, []]));
+    for (const linha of comandosDoLutador(f, mapaTeclas)) {
+      if (!grupos.has(linha.categoria)) grupos.set(linha.categoria, []);
+      grupos.get(linha.categoria).push(linha);
     }
+    for (const [categoria, linhas] of grupos) {
+      if (!linhas.length) continue;
+      const icone = ICONES_COMANDO[categoria];
+      coluna.append(this._elemento("h4", icone ? `${icone}  ${categoria}` : categoria));
+      const lista = this._elemento("dl");
+      for (const linha of linhas) {
+        const item = this._elemento("div");
+        const atalhos = this._elemento("dd");
+        this._teclas(atalhos, linha.teclas);
+        const descricao = this._elemento("dt", linha.nome);
+        if (linha.contexto) descricao.append(this._elemento("small", linha.contexto, "comando-contexto"));
+        if (linha.estado && CONFIG.video.instrucoesCombate)
+          descricao.append(this._elemento("small", linha.estado, "comando-recarga"));
+        item.append(descricao, atalhos);
+        lista.append(item);
+      }
+      coluna.append(lista);
+    }
+    const suporte = f.suporteComissao;
+    if (suporte && mapaTeclas.especial) {
+      const secao = this._elemento("section", "", "comando-suporte");
+      const foto = this._retrato(recursos.retratosSuporte[suporte.id]);
+      if (foto) secao.append(foto);
+      const texto = this._elemento("div");
+      const estado = suporte.acao ? "Em ação" : suporte.recarga > 0
+        ? `Recarga: ${Math.ceil(suporte.recarga)} s` : "Pronto";
+      texto.append(this._elemento("h4", "SUPORTE"),
+        this._elemento("p", `${suporte.cfg.nome} — ${suporte.cfg.habilidade}`));
+      this._teclas(texto, [rotuloTeclaComando(mapaTeclas.especial)]);
+      if (CONFIG.video.instrucoesCombate) texto.append(this._elemento("small", `  ${estado}`));
+      secao.append(texto);
+      coluna.append(secao);
+    }
+    return coluna;
   }
 }

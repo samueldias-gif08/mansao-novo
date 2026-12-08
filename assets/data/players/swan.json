@@ -1,4 +1,5 @@
 {
+  "comandos": {"acoes": {"soco": {"nome": "Escudo retornável", "categoria": "Ataques especiais"}, "especial": {"nome": "Raio de anulação", "categoria": "Ataques especiais"}, "provoca": {"nome": "Combo de chute e defesa", "categoria": "Ataques especiais"}}},
   "nome": "PRINCESS SWAN",
   "retrato": "swan-retrato.png",
   "ficha": {

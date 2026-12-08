@@ -814,6 +814,13 @@ class Fighter {
 
   _processarInput() {
     let acoes = this.controle.consumir();
+    const comissao = this.perfil.comissao;
+    if (comissao) {
+      if (acoes.includes("especial")) this.suporteComissao?.convocar();
+      acoes = acoes.filter((acao) => acao !== "especial");
+      acoes = acoes.map((acao) => acao === "soco" ? "chute" : acao === "chute" ? "rasteira" : acao);
+    }
+    const rasteira = acoes.includes("rasteira") && this.noChao;
     if (this.tesoura) {
       if (this.tesoura.comando(acoes)) return;
       acoes = acoes.filter((acao) => !["soco", "especial", "provoca"].includes(acao));
@@ -851,9 +858,9 @@ class Fighter {
       this.golpes[this.golpeAtual].cancelavel &&
       this.comboContador < (this.perfil.maxCombo || CONFIG.combo.maxCombo)
     ) {
-      if (acoes.includes("chute")) {
+      if (rasteira || acoes.includes("chute")) {
         this.comboContador++;
-        this.iniciarChute(false, !this.noChao);
+        this.iniciarChute(rasteira, !this.noChao);
         this._somChute();
         return;
       }
@@ -956,9 +963,11 @@ class Fighter {
         this.jogo.audio.soco();
         return;
       }
-      if (acoes.includes("chute")) {
+      if (rasteira || acoes.includes("chute")) {
         this.comboContador = 1;
-        this.iniciarChute(this.roe || this.combateNevoa || this.richard || this.swan || this.pedra || this.papel || this.tesoura ? querAgacha : agachado, !this.noChao);
+        const chuteBaixo = comissao ? rasteira
+          : this.roe || this.combateNevoa || this.richard || this.swan || this.pedra || this.papel || this.tesoura ? querAgacha : agachado;
+        this.iniciarChute(chuteBaixo, !this.noChao);
         this._somChute();
         return;
       }
@@ -1466,7 +1475,9 @@ class Fighter {
     const spriteLuta = this.recursos.manifest.players[this.personagem]?.spriteLuta;
     const escala = ESCALA * (spriteLuta?.escala ?? this.perfil.escalaSprite ?? 1);
     const dw = this.recursos.frameW * escala;
-    const dh = this.recursos.frameH * escala;
+    const respiracao = this.perfil.comissao && this.estado === ESTADOS.IDLE
+      ? 1 + Math.sin(this.estadoTempo * 4) * 0.007 : 1;
+    const dh = this.recursos.frameH * escala * respiracao;
     const dx = this.x - dw / 2;
     // Compensa a margem transparente do sprite depois de redimensioná-lo.
     const dy = this.y - dh + (spriteLuta?.ajusteY ?? 0) * ESCALA;
@@ -1585,7 +1596,8 @@ class Fighter {
 
     if (fr && fr.ok) {
       if (!flickerOculto) {
-        ctx.imageSmoothingEnabled = false;
+        ctx.imageSmoothingEnabled = Boolean(this.perfil.comissao);
+        if (this.perfil.comissao) ctx.imageSmoothingQuality = "high";
         const opacidade = ctx.globalAlpha;
         if (this.papel && this.estado === ESTADOS.ENTRY)
           ctx.globalAlpha = opacidade * Math.min(1, 0.12 + this.estadoTempo * 2.4);

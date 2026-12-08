@@ -204,8 +204,7 @@ async function testar() {
     f.especial = 50;
     ativar(restauracao);
     simular(60);
-    jogo.paineisCombate.atualizar(true, jogo.p1, jogo.p2);
-    ok(jogo.paineisCombate.recargas[slot].provoca.textContent.endsWith(" s"), slot + " painel de recarga");
+    ok(estadoComando(jogo[slot], "provoca").endsWith(" s"), slot + " painel de recarga");
     f.receberGolpe({ dano: 9, knockback: 0, origemX: op.x });
     simular(70);
     ok(f.hp === 74 && !f.richard.ativo, slot + " cura interrompida");

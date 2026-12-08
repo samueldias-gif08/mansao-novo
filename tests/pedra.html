@@ -141,8 +141,7 @@ async function testar() {
     simular(23);
     const muro = f.pedra.muralha;
     ok(muro?.vida === 30 && f.pedra.recargas.soco > 5 && !op.pedra.muralha, slot + " muro independente");
-    jogo.paineisCombate.atualizar(true, jogo.p1, jogo.p2);
-    ok(jogo.paineisCombate.recargas[slot].soco.textContent.endsWith(" s"), slot + " recarga no painel");
+    ok(estadoComando(jogo[slot], "soco").endsWith(" s"), slot + " recarga no painel");
     ativar(TECLAS[op.slot].projetil);
     simular(38);
     ok(muro.vida === 20 && f.hp === 100, slot + " muro absorve projetil");

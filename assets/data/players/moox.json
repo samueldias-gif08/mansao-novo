@@ -1,4 +1,5 @@
 {
+  "comandos": {"acoes": {"soco": {"nome": "Sopro da raposa", "categoria": "Ataques especiais"}, "especial": {"nome": "Vórtice da raposa", "categoria": "Ataques especiais"}, "provoca": {"nome": "Santuário da raposa", "categoria": "Ataques especiais"}}},
   "nome": "MOOX VII",
   "retrato": "moox-retrato.png",
   "ficha": {

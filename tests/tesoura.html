@@ -176,8 +176,7 @@ async function testar() {
     simular(20);
     ok(f.tesoura.emTransformacao && !f.tesoura.gigante && f.especial === 0, slot + " preparacao vulneravel");
     f.desenhar(ctx, true);
-    jogo.paineisCombate.atualizar(true, jogo.p1, jogo.p2);
-    ok(jogo.paineisCombate.recargas[slot].especial.textContent.includes("ativo"), slot + " painel da transformacao");
+    ok(estadoComando(jogo[slot], "especial").includes("ativo"), slot + " painel da transformacao");
     simular(8);
     ok(f.tesoura.fundidos && !f.tesoura.gigante && f.tesoura.caixas().length === 1 &&
       !f.golpeCorporalAtivo(), slot + " fusao intermediaria sem ataque invisivel");
