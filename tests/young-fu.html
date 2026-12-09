@@ -97,7 +97,8 @@ async function testar() {
   }
 
   for (const [slot, codigos] of Object.entries(teclas)) {
-    const [esq, dir, pulo, baixa, sopro, chute, chama, agarrar, vento, defesa, dominio] = codigos;
+    const [esq, dir, pulo, baixa, sopro, chute, chama, agarrar, vento, defesa, provoca] = codigos;
+    const dominio = moox ? sopro : provoca;
     const sinal = slot === "p1" ? 1 : -1;
     let [f, op] = preparar(slot, 315);
     for (const [codigo, lado] of [[esq, -1], [dir, 1]]) {
@@ -129,32 +130,56 @@ async function testar() {
       exigir(f.podeAgir(), slot + " recuperação da esquiva");
     }
 
-    [f, op] = preparar(slot);
-    apertar(sopro);
-    quadros(6);
-    exigir(f.combateNevoa.nuvem?.tempo === 0 && op.hp === vida, slot + " lançamento do sopro");
-    quadros(59);
-    exigir(f.combateNevoa.nuvem && op.hp === vida - Math.round(vida * 0.03) && f.hp === vida, slot + " três pulsos em 59 quadros");
-    quadros();
-    exigir(!f.combateNevoa.nuvem && op.hp === vida - Math.round(vida * 0.03), slot + " duração de exatamente 60 quadros");
-    apertar(sopro);
-    exigir(!f.combateNevoa.nuvem && f.golpeAtual !== f.combateNevoa.poderes.soco.golpe, slot + " recarga impede repetição");
-    exigir(estadoComando(f, "soco") !== "Pronto" && estadoComando(f, "especial") === "Pronto" &&
-      comandosDoLutador(f).some(({ nome }) => nome === "Névoa de 1 segundo"), slot + " lista de comandos");
+    if (moox) {
+      [f, op] = preparar(slot);
+      apertar(provoca);
+      exigir(f.golpeAtual === "bomba_mao", slot + " prepara a bomba");
+      quadros(24);
+      exigir(f.combateNevoa.bomba && !f.combateNevoa.nuvem && op.hp === vida, slot + " lança a bomba");
+      quadros(20);
+      exigir(!f.combateNevoa.bomba && op.hp === vida - Math.round(vida * 0.03), slot + " explosão dá dano uma vez");
+      apertar(provoca);
+      exigir(!f.combateNevoa.bomba && estadoComando(f, "provoca") !== "Pronto" &&
+        comandosDoLutador(f).some(({ nome, teclas }) => nome === "Bomba negra" &&
+          teclas.includes(provoca.slice(3))), slot + " recarga e lista de comandos");
 
-    [f, op] = preparar(slot);
-    apertar(sopro);
-    quadros(6);
-    op.x += sinal * 205;
-    quadros(60);
-    exigir(op.hp === vida, slot + " escapar da nuvem");
+      [f, op] = preparar(slot, 400);
+      apertar(provoca);
+      quadros(24);
+      const origem = { ...f.combateNevoa.bomba };
+      quadros(10);
+      exigir(f.combateNevoa.bomba.y === origem.y && (f.combateNevoa.bomba.x - origem.x) * sinal > 0,
+        slot + " bomba segue em linha reta");
+      quadros(23);
+      exigir(!f.combateNevoa.bomba && f.combateNevoa.explosao && op.hp === vida, slot + " bomba explode no fim do alcance");
+    } else {
+      [f, op] = preparar(slot);
+      apertar(sopro);
+      quadros(6);
+      exigir(f.combateNevoa.nuvem?.tempo === 0 && op.hp === vida, slot + " lançamento do sopro");
+      quadros(59);
+      exigir(f.combateNevoa.nuvem && op.hp === vida - Math.round(vida * 0.03) && f.hp === vida, slot + " três pulsos em 59 quadros");
+      quadros();
+      exigir(!f.combateNevoa.nuvem && op.hp === vida - Math.round(vida * 0.03), slot + " duração de exatamente 60 quadros");
+      apertar(sopro);
+      exigir(!f.combateNevoa.nuvem && f.golpeAtual !== f.combateNevoa.poderes.soco.golpe, slot + " recarga impede repetição");
+      exigir(estadoComando(f, "soco") !== "Pronto" && estadoComando(f, "especial") === "Pronto" &&
+        comandosDoLutador(f).some(({ nome }) => nome === "Névoa de 1 segundo"), slot + " lista de comandos");
 
-    [f, op] = preparar(slot);
-    op.invencivel = 0.9;
-    apertar(sopro);
-    quadros(67);
-    exigir(op.hp === vida && f.invencivel === 0, slot + " névoa respeita invulnerabilidade existente");
+      [f, op] = preparar(slot);
+      apertar(sopro);
+      quadros(6);
+      op.x += sinal * 205;
+      quadros(60);
+      exigir(op.hp === vida, slot + " escapar da nuvem");
 
+      [f, op] = preparar(slot);
+      op.invencivel = 0.9;
+      apertar(sopro);
+      quadros(67);
+      exigir(op.hp === vida && f.invencivel === 0, slot + " névoa respeita invulnerabilidade existente");
+
+    }
     [f, op] = preparar(slot);
     apertar(chute);
     quadros(12);
@@ -232,13 +257,14 @@ async function testar() {
     }
     exigir(poses.includes(sinal), slot + " sprite espelhado");
     quadros(280);
-    exigir(f.combateNevoa.dominio === 0 && f.combateNevoa.recargas.provoca > 0 && op.hp === vida, slot + " domínio expira");
+    exigir(f.combateNevoa.dominio === 0 && f.combateNevoa.recargas[moox ? "soco" : "provoca"] > 0 && op.hp === vida, slot + " domínio expira");
   }
 
   const [f, op] = preparar("p1", 350);
-  tecla(teclas.p1[10], true);
-  apertar(teclas.p2[10]);
-  tecla(teclas.p1[10], false);
+  const comandoDominio = moox ? 4 : 10;
+  tecla(teclas.p1[comandoDominio], true);
+  apertar(teclas.p2[comandoDominio]);
+  tecla(teclas.p1[comandoDominio], false);
   quadros(75);
   exigir(f.combateNevoa.dominio > 0 && op.combateNevoa.dominio > 0 &&
     f.combateNevoa.recargas !== op.combateNevoa.recargas, "Ativação simultânea e recargas independentes");
@@ -297,9 +323,9 @@ async function testar() {
     const indiceMoox = jogo.escolha.p2;
     jogo.escolha.p2 = PERSONAGENS.indexOf("young-fu");
     const [m, y] = preparar("p1", 310);
-    tecla(teclas.p1[10], true);
+    tecla(teclas.p1[4], true);
     apertar(teclas.p2[10]);
-    tecla(teclas.p1[10], false);
+    tecla(teclas.p1[4], false);
     quadros(90);
     exigir(m.combateNevoa.dominio > 0 && y.combateNevoa.dominio > 0, "Névoas mistas coexistem");
     ctx.clearRect(0, 0, canvas.width, canvas.height);

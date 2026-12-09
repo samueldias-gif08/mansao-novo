@@ -320,10 +320,12 @@ class ControleIA {
     }
 
     if (f.combateNevoa && f.noChao && f.podeAgir()) {
-      const { soco, especial, provoca } = f.combateNevoa.recargas;
-      const acao = ad < 145 && soco <= 0 ? "soco"
-        : ad > 165 && ad < 465 && especial <= 0 ? "especial"
-        : ad > 180 && provoca <= 0 && !f.combateNevoa.dominio ? "provoca" : null;
+      const { recargas } = f.combateNevoa;
+      const ataque = f.perfil.moox ? "provoca" : "soco";
+      const santuario = f.perfil.moox ? "soco" : "provoca";
+      const acao = ad < 145 && recargas[ataque] <= 0 ? ataque
+        : ad > 165 && ad < 465 && recargas.especial <= 0 ? "especial"
+        : ad > 180 && recargas[santuario] <= 0 && !f.combateNevoa.dominio ? santuario : null;
       if (acao && Math.random() < c.projChance + 0.23) {
         this.fila.push(acao);
         this.plano = "esperar";

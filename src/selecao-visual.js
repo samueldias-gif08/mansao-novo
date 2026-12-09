@@ -18,7 +18,7 @@ const AMBIENTES_SELECT = {
   pedra: ["#bfc4cc", "raio", "Rochas e controle do terreno"],
   swan: ["#d9deec", "raio", "Defesa, dualidade e contra-ataques"],
   richard: ["#7bcaff", "raio", "Recuperação e absorção de vida"],
-  moox: ["#eb8a51", "raio", "Névoa espiritual e controle de campo"],
+  moox: ["#eb8a51", "raio", "Bomba negra e controle de campo"],
   "young-fu": ["#c1a9ed", "raio", "Névoa espiritual e controle de campo"],
   loraine: ["#d9a8ff", "raio", "Combate aéreo e luz"],
   roe: ["#51e4a3", "raio", "Energia musical e invocação espiritual"],
@@ -49,7 +49,7 @@ class SelecaoVisual {
     this._fundo(ctx, agora, jogo);
     this._jogador(jogo, ctx, "p1", agora, confronto);
     this._jogador(jogo, ctx, "p2", agora, confronto);
-    this._faixaSelecao(ctx);
+    this._faixaSelecao(ctx, jogo.recursos.fundoFaixaSelecao);
     this._grade(jogo, ctx);
 
     ctx.textAlign = "center";
@@ -467,10 +467,14 @@ class SelecaoVisual {
     ctx.restore();
   }
 
-  _faixaSelecao(ctx) {
+  _faixaSelecao(ctx, fundo) {
     ctx.textAlign = "center";
-    ctx.fillStyle = "#0a0c14";
-    ctx.fillRect(0, 389, LARGURA, ALTURA - 389);
+    if (fundo) {
+      ctx.drawImage(fundo, 0, 389, LARGURA, ALTURA - 389);
+    } else {
+      ctx.fillStyle = "#0a0c14";
+      ctx.fillRect(0, 389, LARGURA, ALTURA - 389);
+    }
     ctx.fillStyle = SELECT_TEMA.ouro;
     ctx.fillRect(0, 388, LARGURA, 1);
     ctx.fillStyle = "#f2d6a0";

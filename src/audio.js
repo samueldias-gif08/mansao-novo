@@ -102,6 +102,12 @@ class AudioFX {
     this._tom(335, 146, 0.35, "triangle", 0.045, 0.06);
   }
 
+  bombaMoox() {
+    if (!this.ligado) return;
+    this._ruido(0.23, 0.24, 850);
+    this._tom(130, 45, 0.22, "triangle", 0.23);
+  }
+
   pulsoRichard(efeito) {
     if (!this.ligado) return;
     if (efeito === "preparo") {

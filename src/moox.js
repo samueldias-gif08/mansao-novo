@@ -1,12 +1,14 @@
 "use strict";
 
 const PODERES_MOOX = {
-  soco: { golpe: "sopro_raposa", som: "sopro", espera: 0.1, duracao: 1, recarga: 2.4 },
+  soco: { golpe: "santuario_raposa", efeito: "dominio", som: "dominio", espera: 0.33, duracao: 5, recarga: 15 },
   especial: { golpe: "vortice_raposa", som: "vortice", espera: 0.18, duracao: 1.5, recarga: 7.6 },
-  provoca: { golpe: "santuario_raposa", som: "dominio", espera: 0.33, duracao: 5, recarga: 15 },
+  provoca: { golpe: "bomba_mao", espera: 0.4, recarga: 2.4 },
 };
 
 const ESQUIVA_DAMBE = { vel: 565, duracao: 0.14, distancia: 73, cooldownMs: 800 };
+const RAIO_BOMBA_MOOX = 33;
+const ALCANCE_BOMBA_MOOX = 195;
 
 class MooxCombate extends CombateNevoa {
   static formasNevoa = [];
@@ -24,6 +26,8 @@ class MooxCombate extends CombateNevoa {
   limpar() {
     super.limpar();
     this.toqueTras = null;
+    this.bomba = null;
+    this.explosao = null;
   }
 
   reiniciar() {
@@ -43,13 +47,65 @@ class MooxCombate extends CombateNevoa {
     return true;
   }
 
+  origemBomba(raio) {
+    const f = this.f;
+    return { x: f.x + f.facing * (66 + raio * 0.46), y: f.y - 93 - raio * 0.86 };
+  }
+
+  executarPoder(poder) {
+    if (poder !== this.poderes.provoca) {
+      super.executarPoder(poder);
+      return;
+    }
+    this.bomba = { ...this.origemBomba(RAIO_BOMBA_MOOX), lado: this.f.facing, restante: ALCANCE_BOMBA_MOOX };
+  }
+
+  atualizarCombate(dt) {
+    if (this.explosao) {
+      this.explosao.tempo -= dt;
+      if (this.explosao.tempo <= 0) this.explosao = null;
+    }
+    const b = this.bomba;
+    if (b) {
+      const f = this.f;
+      const alvo = f.oponente;
+      const passo = Math.min(b.restante, 390 * dt);
+      b.restante -= passo;
+      b.x = Math.max(0, Math.min(MUNDO_L, b.x + b.lado * passo));
+      const raio = RAIO_BOMBA_MOOX;
+      if (alvo.hurtboxAtingida({ x: b.x - raio, y: b.y - raio, w: raio * 2, h: raio * 2 }) ||
+          b.restante === 0 || b.x === 0 || b.x === MUNDO_L) {
+        this.bomba = null;
+        this.explosao = { x: b.x, y: b.y, tempo: 0.28 };
+        f.jogo.particulas.faiscas(b.x, b.y, 18, "#ffb45d", 210, f);
+        f.jogo.audio.bombaMoox();
+        if (alvo.hurtboxAtingida({ x: b.x - 52, y: b.y - 52, w: 104, h: 104 })) {
+          const dano = Math.round(alvo.vidaMax * 0.03);
+          const resultado = alvo.receberGolpe({ atacante: f, dano, knockback: 180, origemX: b.x });
+          if (!resultado.ignorado && !resultado.bloqueado) f.ganharEspecial(dano);
+        }
+      }
+    }
+    super.atualizarCombate(dt);
+  }
+
   desenhar(ctx) {
     super.desenhar(ctx);
     const f = this.f;
-    if (this.nuvem) {
-      const { tempo, x, y } = this.nuvem;
-      this.raposa(ctx, x + f.facing * (30 * tempo - 10), y - 22, 52, f.facing,
-        0.48 * Math.sin(Math.PI * tempo));
+    if (this.bomba) this.desenharBomba(ctx, this.bomba.x, this.bomba.y);
+    if (this.explosao) {
+      const { x, y, tempo } = this.explosao;
+      const alfa = tempo / 0.28;
+      const raio = 12 + 45 * (1 - alfa);
+      const luz = ctx.createRadialGradient(x, y, 0, x, y, raio);
+      luz.addColorStop(0, "#fff7cd");
+      luz.addColorStop(0.45, "#ff9b45");
+      luz.addColorStop(1, "#e13b1900");
+      ctx.save();
+      ctx.globalAlpha *= alfa;
+      ctx.fillStyle = luz;
+      ctx.fillRect(x - raio, y - raio, raio * 2, raio * 2);
+      ctx.restore();
     }
     if (this.vento > 0) {
       const dx = f.oponente.x - f.x;
@@ -72,6 +128,12 @@ class MooxCombate extends CombateNevoa {
 
   desenharSobre(ctx) {
     const f = this.f;
+    if (this.conjuracao === this.poderes.provoca) {
+      const progresso = Math.min(1, f.estadoTempo / this.poderes.provoca.espera);
+      const raio = RAIO_BOMBA_MOOX * (0.15 + 0.85 * Math.sin(progresso * Math.PI / 2));
+      const { x, y } = this.origemBomba(raio);
+      this.desenharBomba(ctx, x, y, raio);
+    }
     if (f.golpeAtual !== "santuario_raposa") return;
     const x = f.x + 15 * f.facing;
     const y = f.y - 159;
@@ -84,6 +146,19 @@ class MooxCombate extends CombateNevoa {
     ctx.globalAlpha = Math.sin(Math.PI * Math.min(1, f.estadoTempo / 0.65));
     ctx.fillStyle = luz;
     ctx.fillRect(x - raio, y - raio, raio * 2, raio * 2);
+    ctx.restore();
+  }
+
+  desenharBomba(ctx, x, y, raio = RAIO_BOMBA_MOOX) {
+    ctx.save();
+    const corpo = ctx.createRadialGradient(x - raio * 0.35, y - raio * 0.4, 0, x, y, raio);
+    corpo.addColorStop(0, "#252525");
+    corpo.addColorStop(0.65, "#0b0b0b");
+    corpo.addColorStop(1, "#000");
+    ctx.fillStyle = corpo;
+    ctx.beginPath();
+    ctx.arc(x, y, raio, 0, 2 * Math.PI);
+    ctx.fill();
     ctx.restore();
   }
 

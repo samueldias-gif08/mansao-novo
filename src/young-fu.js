@@ -1,9 +1,9 @@
 "use strict";
 
 const PODERES_YOUNG_FU = {
-  soco: { golpe: "sopro", espera: 0.1, duracao: 1, recarga: 2.2 },
+  soco: { golpe: "sopro", efeito: "nuvem", espera: 0.1, duracao: 1, recarga: 2.2 },
   especial: { golpe: "vortice", espera: 0.18, duracao: 1.5, recarga: 7 },
-  provoca: { golpe: "dominio", espera: 0.32, duracao: 5, recarga: 15 },
+  provoca: { golpe: "dominio", efeito: "dominio", espera: 0.32, duracao: 5, recarga: 15 },
 };
 
 class CombateNevoa {
@@ -14,6 +14,7 @@ class CombateNevoa {
   constructor(lutador, poderes = PODERES_YOUNG_FU) {
     this.f = lutador;
     this.poderes = poderes;
+    this.duracaoDominio = Object.values(poderes).find((poder) => poder.efeito === "dominio").duracao;
     this.corRastro = "#aa88e0";
     this.corImpacto = "#b8a0e2";
     this.velocidadeVento = 280;
@@ -57,7 +58,6 @@ class CombateNevoa {
 
   atualizarCombate(dt) {
     const f = this.f;
-    const alvo = f.oponente;
     for (const acao of Object.keys(this.poderes)) {
       this.recargas[acao] = Math.max(0, this.recargas[acao] - dt);
     }
@@ -82,11 +82,16 @@ class CombateNevoa {
     if (f.estadoTempo + 1e-8 < poder.espera) return;
     this.conjuracao = null;
     f.jogo.audio.espirito(poder.som || poder.golpe, !!f.perfil.moox);
-    if (poder === this.poderes.soco) {
+    this.executarPoder(poder);
+  }
+
+  executarPoder(poder) {
+    if (poder.efeito === "nuvem") {
+      const f = this.f;
       this.nuvem = {
         x: Math.max(40, Math.min(MUNDO_L - 40, f.x + f.facing * 94)),
         y: f.y - 75, tempo: 0, pulso: 0, duracao: poder.duracao,
-        dano: Math.round(alvo.vidaMax * 0.03),
+        dano: Math.round(f.oponente.vidaMax * 0.03),
       };
     } else if (poder === this.poderes.especial) {
       this.vento = poder.duracao;
@@ -133,7 +138,7 @@ class CombateNevoa {
   }
 
   intensidadeDominio() {
-    const duracao = this.poderes.provoca.duracao;
+    const duracao = this.duracaoDominio;
     return Math.max(0, Math.min(1, (duracao - this.dominio) / 1.05, this.dominio / 0.85));
   }
 

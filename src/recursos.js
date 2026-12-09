@@ -85,6 +85,7 @@ class Recursos {
     this.retratosSuporte = {};
     this.carroSuporte = null;
     this.fundoSelecaoMapa = null;
+    this.fundoFaixaSelecao = null;
     this.fundoConfigMansao = null;
     this.capaMenu = null;
     // Imagem de fundo da arena (largura = MUNDO_L x altura = ALTURA).
@@ -136,6 +137,9 @@ class Recursos {
     }
     tarefas.push(carregarImagem("menu.png").then(({ ok, img }) => {
       this.capaMenu = ok ? img : null;
+    }));
+    tarefas.push(carregarImagem("assets/backgrounds/baixo.png").then(({ ok, img }) => {
+      this.fundoFaixaSelecao = ok ? img : null;
     }));
     tarefas.push(carregarImagem("assets/historia/quarto.jpg").then(({ ok, img }) => {
       if (ok) this.fundoSelecaoMapa = img;

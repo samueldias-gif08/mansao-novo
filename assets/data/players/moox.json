@@ -1,11 +1,11 @@
 {
-  "comandos": {"acoes": {"soco": {"nome": "Sopro da raposa", "categoria": "Ataques especiais"}, "especial": {"nome": "Vórtice da raposa", "categoria": "Ataques especiais"}, "provoca": {"nome": "Santuário da raposa", "categoria": "Ataques especiais"}}},
+  "comandos": {"acoes": {"soco": {"nome": "Santuário da raposa", "categoria": "Ataques especiais"}, "especial": {"nome": "Vórtice da raposa", "categoria": "Ataques especiais"}, "provoca": {"nome": "Bomba negra", "categoria": "Ataques especiais"}}},
   "nome": "MOOX VII",
   "retrato": "moox-retrato.png",
   "ficha": {
     "estilo": "Dambe",
     "lore": [
-      "Névoa espiritual e controle de campo.",
+      "Forma uma bomba negra na mão e controla o campo com o poder da raposa.",
       "Lutadora disciplinada que usa a guarda assimétrica para controlar a distância e contra-atacar."
     ],
     "atributos": {
@@ -289,14 +289,17 @@
         17
       ]
     },
-    "sopro_raposa": {
-      "frames": 5,
-      "fps": 19,
+    "bomba_mao": {
+      "frames": 8,
+      "fps": 15,
       "loop": false,
       "poses": [
-        32,
-        14,
-        14,
+        34,
+        8,
+        8,
+        8,
+        8,
+        8,
         33,
         28
       ]
