@@ -1,14 +1,18 @@
 # 🥊 Mansão Fight!
 
-Jogo de luta 1v1 em 2D estilo arcade (Mortal Kombat / Street Fighter), feito em
-**JavaScript vanilla** — sem frameworks, sem bundler, sem etapa de build. Roda
+Jogo de luta 1v1 em 2D estilo arcade (Tekken / Street Fighter), feito em
+**JavaScript vanilla** com modifições no VS Code  — sem frameworks, sem bundler, sem etapa de build. Roda
 direto no navegador a partir de um servidor local simples.
 
 Lutadores, atributos, golpes, animações e arenas são **dirigidos por dados**
 (arquivos JSON em `assets/data/`): dá para balancear o jogo e adicionar conteúdo
 sem mexer na lógica.
 
-![Gameplay](assets/demo/gif_media/gif.gif)
+![Gameplay] 
+
+https://github.com/user-attachments/assets/c50f8986-cd3d-4e35-a2df-6413e2e5ff02
+
+
 
 ---
 
@@ -33,7 +37,7 @@ publicação com GitHub Pages.
 
 ---
 
-## 🎮 Controles
+## 🎮 Controles Geral 9Pois cada personagem segue um modelo,mas com a mesma base)
 
 | Ação           | Jogador 1 | Jogador 2 |
 | -------------- | :-------: | :-------: |
@@ -56,13 +60,35 @@ No modo 1 jogador o oponente é controlado por **IA** com 3 dificuldades.
 
 ---
 
-## 👤 Lutadores
+## 👤 Lutadores (22)
 
-|        | Personagem     | Cidade                  | Estilo                 |
-| ------ | -------------- | ----------------------- | ---------------------- |
-| **P1** | Samuel Silva   | Iguape — SP             | Jiu-Jitsu Faixa Branca |
-| **P2** | Vítor De Sordi | Santana do Itararé — PR | Luta Deitado           |
-| **P3** | Erick Barbosa  | Iguape — SP             | Otaku Gamer            |
+Personagem :
+Samuel S.   
+Vitor de s.
+Erick B.
+Serena 
+Android 6.7
+Belyx
+Alessander
+Tenente C.
+Mc Greeg
+Morgana
+Loraine
+Roe 
+Young F.
+Moox VII
+Dr. Richard
+Princess S.
+Pedra 
+Papel
+Tesoura
+Samuel
+Duda 
+Ize
+*Suporte dos tres ultimos :
+Brenda 
+Luciano 
+
 
 Mais 5 arenas selecionáveis (UTFPR, Mansão, Arena do Joia, Cavan77,
 Quarto do Pit) + opção de mapa aleatório.
